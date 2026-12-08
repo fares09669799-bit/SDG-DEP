@@ -16,8 +16,9 @@ export function ApprovalCenterPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const { data } = useQuery({
-    queryKey: ['approvals', dataSourceMode],
+    queryKey: ['approvals', dataSourceMode, roleContext],
     queryFn: () => researchGateway.getApprovals(),
+    enabled: dataSourceMode === 'mock' || roleContext !== 'viewer',
   });
 
   const decideMutation = useMutation({

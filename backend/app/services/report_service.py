@@ -22,6 +22,7 @@ def create_report_draft(
     report_type: str,
     vintage_id: str,
     actor_role: RoleType,
+    actor_name: str | None = None,
 ) -> ResearchReportORM:
     """Create a structured Research Report draft bound to a Reproducibility Manifest."""
     approved_models = (
@@ -41,7 +42,9 @@ def create_report_draft(
     )
 
     rep_id = f"RPT-DEMO-{uuid4().hex[:5].upper()}"
-    author = "Principal Researcher" if actor_role == "principal" else "Research Analyst"
+    author = (actor_name or "").strip() or (
+        "Principal Researcher" if actor_role == "principal" else "Research Analyst"
+    )
     report = ResearchReportORM(
         id=rep_id,
         title_ar=title_ar,
@@ -76,6 +79,7 @@ def submit_report_for_publication(
     *,
     report_id: str,
     actor_role: RoleType,
+    actor_name: str | None = None,
 ) -> ApprovalRequestORM:
     """Queue a DRAFT report in the Human Approval Center for Principal Researcher sign-off."""
     rep = db.query(ResearchReportORM).filter(ResearchReportORM.id == report_id).first()
@@ -85,7 +89,9 @@ def submit_report_for_publication(
         raise HTTPException(status_code=409, detail="Report is already published.")
 
     rep.status = "IN_REVIEW"
-    author = "Principal Researcher" if actor_role == "principal" else "Research Analyst"
+    author = (actor_name or "").strip() or (
+        "Principal Researcher" if actor_role == "principal" else "Research Analyst"
+    )
     req = ApprovalRequestORM(
         id=f"APR-RPT-{uuid4().hex[:5].upper()}",
         type="REPORT_PUBLICATION",
@@ -116,11 +122,21 @@ def submit_report_for_publication(
     return req
 
 
-def build_report_manifest_bundle(db: Session, report_id: str) -> dict[str, object]:
+def build_report_manifest_bundle(
+    db: Session,
+    report_id: str,
+    *,
+    actor_role: RoleType = "principal",
+) -> dict[str, object]:
     """Assemble full reproducible JSON manifest bundle for a research report."""
     rep = db.query(ResearchReportORM).filter(ResearchReportORM.id == report_id).first()
     if rep is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+    if actor_role == "viewer" and rep.status != "PUBLISHED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Viewers may only access PUBLISHED research reports.",
+        )
 
     models = db.query(ModelRegistryORM).filter(ModelRegistryORM.status == "APPROVED").all()
     weights = db.query(AAMWeightORM).all()
@@ -162,9 +178,15 @@ def build_report_manifest_bundle(db: Session, report_id: str) -> dict[str, objec
     }
 
 
-def render_report_document(db: Session, report_id: str, fmt: str) -> dict[str, str]:
+def render_report_document(
+    db: Session,
+    report_id: str,
+    fmt: str,
+    *,
+    actor_role: RoleType = "principal",
+) -> dict[str, str]:
     """Render a reproducible Research Report in Markdown or LaTeX + BibTeX format."""
-    bundle = build_report_manifest_bundle(db, report_id)
+    bundle = build_report_manifest_bundle(db, report_id, actor_role=actor_role)
     rep = bundle["report"]  # type: ignore[assignment]
     manifest = bundle["reproducibilityManifest"]  # type: ignore[assignment]
     models_lines = "\n".join(

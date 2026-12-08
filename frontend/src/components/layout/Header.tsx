@@ -9,6 +9,8 @@ export function Header() {
     locale,
     theme,
     roleContext,
+    authUser,
+    authNotice,
     activeVintage,
     toggleTheme,
     setLocale,
@@ -63,17 +65,29 @@ export function Header() {
             </select>
           </label>
 
-          {/* UX Role Preview Context Switcher (Not fake authentication) */}
+          {/* UX Role Preview Context Switcher (disabled when authenticated via JWT) */}
           <select
             aria-label={t('common.roleContext')}
             value={roleContext}
+            disabled={Boolean(authUser)}
+            title={
+              authUser
+                ? `Authenticated via JWT (${authUser.role})`
+                : t('common.roleContext')
+            }
             onChange={(e) => setRoleContext(e.target.value as UserRoleContext)}
-            className="rounded border border-border-light bg-canvas-light px-2 py-1 text-xs font-medium text-ink-light dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
+            className="rounded border border-border-light bg-canvas-light px-2 py-1 text-xs font-medium text-ink-light disabled:cursor-not-allowed disabled:opacity-60 dark:border-border-dark dark:bg-canvas-dark dark:text-ink-dark"
           >
             <option value="principal">{t('common.roles.principal')}</option>
             <option value="analyst">{t('common.roles.analyst')}</option>
             <option value="viewer">{t('common.roles.viewer')}</option>
           </select>
+
+          {authNotice ? (
+            <span className="rounded border border-amber-500/50 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+              {authNotice}
+            </span>
+          ) : null}
 
           {/* Language RTL/LTR Switcher */}
           <button

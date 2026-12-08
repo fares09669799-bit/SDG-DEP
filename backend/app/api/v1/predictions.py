@@ -4,7 +4,13 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
 from app.core.database import get_db
-from app.core.governance import RoleType, require_roles
+from app.core.governance import (
+    ActorContext,
+    RoleType,
+    get_role_context,
+    require_actor,
+    require_roles,
+)
 from app.models.entities import (
     AAMDecisionORM,
     AAMWeightORM,
@@ -37,7 +43,9 @@ class SandboxScenarioPayload(BaseModel):
 
 
 @router.get("/sandbox/templates")
-def list_sandbox_templates():
+def list_sandbox_templates(
+    _role: RoleType = Depends(get_role_context),
+):
     return SCENARIO_TEMPLATES
 
 
@@ -57,7 +65,11 @@ def execute_sandbox_scenario(
 
 
 @router.get("/{horizon}/backtest")
-def get_horizon_backtest_replay(horizon: HorizonKey, db: Session = Depends(get_db)):
+def get_horizon_backtest_replay(
+    horizon: HorizonKey,
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(get_role_context),
+):
     series = db.query(DataSeriesPointORM).order_by(DataSeriesPointORM.date.asc()).all()
     return compute_backtest_replay(series, horizon)
 
@@ -66,19 +78,24 @@ def get_horizon_backtest_replay(horizon: HorizonKey, db: Session = Depends(get_d
 def execute_forecast_run(
     payload: ForecastRunPayload,
     db: Session = Depends(get_db),
-    role: RoleType = Depends(require_roles("principal", "analyst")),
+    actor: ActorContext = Depends(require_actor("principal", "analyst")),
 ):
     return run_governed_forecast(
         db,
         horizon=payload.horizon,
         vintage_id=payload.vintageId,
-        actor_role=role,
+        actor_role=actor.role,
+        actor_name=actor.full_name,
         override_shock_pct=payload.overrideShockPct,
     )
 
 
 @router.get("/{horizon}")
-def get_prediction_bundle(horizon: HorizonKey, db: Session = Depends(get_db)):
+def get_prediction_bundle(
+    horizon: HorizonKey,
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(get_role_context),
+):
     summaries = db.query(ForecastHorizonSummaryORM).all()
     series = (
         db.query(ForecastSeriesPointORM)

@@ -13,6 +13,7 @@ def recompute_governed_aam(
     db: Session,
     payload: AAMRecomputePayload,
     actor_role: RoleType,
+    actor_name: str | None = None,
 ) -> AAMDecisionORM:
     """
     Execute an AAM inference-time weighting check strictly obeying docs/aam-governance.md:
@@ -123,7 +124,7 @@ def recompute_governed_aam(
 
     record_audit_event(
         db,
-        actor="Governed AAM Engine",
+        actor=(actor_name or "").strip() or "Governed AAM Engine",
         actor_role=actor_role,
         action_type="AAM_FALLBACK_TRIGGERED" if fallback_triggered else "AAM_INFERENCE_RUN",
         target_artifact=f"{run_id} ({payload.horizon})",

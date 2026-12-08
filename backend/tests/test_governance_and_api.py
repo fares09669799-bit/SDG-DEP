@@ -80,7 +80,7 @@ def test_human_approval_gate_checklist_and_model_promotion_audit(client: TestCli
     assert promoted["status"] == "APPROVED"
     assert promoted["aamEligible"] is True
 
-    audit = client.get("/api/v1/audit").json()
+    audit = client.get("/api/v1/audit", headers={"X-SDG-Role": "principal"}).json()
     assert any(ev["actionType"] == "MODEL_APPROVED_FOR_AAM" for ev in audit)
 
 
@@ -122,7 +122,10 @@ def test_aam_governance_rejects_unapproved_and_out_of_bounds_weights(client: Tes
     assert dec["fallbackTriggered"] is True
     assert dec["disagreementLevel"] == "high"
 
-    verify = client.get(f"/api/v1/audit/verify/{dec['manifestHash']}")
+    verify = client.get(
+        f"/api/v1/audit/verify/{dec['manifestHash']}",
+        headers={"X-SDG-Role": "analyst"},
+    )
     assert verify.status_code == 200
     assert verify.json()["integrityVerified"] is True
 

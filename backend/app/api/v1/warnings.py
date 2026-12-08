@@ -5,7 +5,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.governance import RoleType, record_audit_event, require_roles, utc_now_str
+from app.core.governance import (
+    ActorContext,
+    RoleType,
+    get_role_context,
+    record_audit_event,
+    require_actor,
+    utc_now_str,
+)
 from app.models.entities import ApprovalRequestORM, EarlyWarningThresholdORM
 from app.schemas.domain import HorizonKey
 
@@ -19,7 +26,10 @@ class ProposeThresholdPayload(BaseModel):
 
 
 @router.get("/thresholds")
-def list_warning_thresholds(db: Session = Depends(get_db)):
+def list_warning_thresholds(
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(get_role_context),
+):
     rows = db.query(EarlyWarningThresholdORM).all()
     return [
         {
@@ -40,7 +50,7 @@ def list_warning_thresholds(db: Session = Depends(get_db)):
 def propose_experimental_threshold(
     payload: ProposeThresholdPayload,
     db: Session = Depends(get_db),
-    role: RoleType = Depends(require_roles("principal", "analyst")),
+    actor: ActorContext = Depends(require_actor("principal", "analyst")),
 ):
     """
     Create an EXPERIMENTAL threshold and submit a validation request to /approvals.
@@ -59,7 +69,7 @@ def propose_experimental_threshold(
     )
     db.add(thresh)
 
-    author = "Principal Researcher" if role == "principal" else "Research Analyst"
+    author = actor.full_name
     apr = ApprovalRequestORM(
         id=f"APR-EW-{uuid4().hex[:5].upper()}",
         type="THRESHOLD_VALIDATION",
@@ -79,7 +89,7 @@ def propose_experimental_threshold(
     record_audit_event(
         db,
         actor=author,
-        actor_role=role,
+        actor_role=actor.role,
         action_type="EXPERIMENTAL_THRESHOLD_PROPOSED",
         target_artifact=f"{thresh_id} -> {apr.id}",
         vintage_id="VINTAGE-DEMO-2026-12-08",

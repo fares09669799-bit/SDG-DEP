@@ -4,7 +4,13 @@ from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.governance import RoleType, record_audit_event, require_roles
+from app.core.governance import (
+    ActorContext,
+    RoleType,
+    get_role_context,
+    record_audit_event,
+    require_actor,
+)
 from app.models.entities import (
     DataQualityMetricORM,
     DataSeriesPointORM,
@@ -32,7 +38,10 @@ router = APIRouter(prefix="/data", tags=["Data Intelligence & Quality"])
 
 
 @router.get("/bundle")
-def get_data_bundle(db: Session = Depends(get_db)):
+def get_data_bundle(
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(get_role_context),
+):
     sources = db.query(DataSourceORM).all()
     versions = db.query(DatasetVersionORM).order_by(DatasetVersionORM.created_at.desc()).all()
     observations = db.query(DataSeriesPointORM).order_by(DataSeriesPointORM.date.asc()).all()
@@ -83,7 +92,10 @@ def get_data_bundle(db: Session = Depends(get_db)):
 
 
 @router.get("/quality", response_model=list[DataQualityMetricDTO])
-def get_data_quality(db: Session = Depends(get_db)):
+def get_data_quality(
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(get_role_context),
+):
     rows = db.query(DataQualityMetricORM).all()
     return [
         DataQualityMetricDTO(
@@ -105,7 +117,7 @@ def get_data_quality(db: Session = Depends(get_db)):
 def add_confirmed_event_observation(
     payload: ConfirmedEventCreatePayload,
     db: Session = Depends(get_db),
-    role: RoleType = Depends(require_roles("principal", "analyst")),
+    actor: ActorContext = Depends(require_actor("principal", "analyst")),
 ):
     spread_pct = round(((payload.parallelRate - payload.officialRate) / payload.officialRate) * 100.0, 1)
     row = DataSeriesPointORM(
@@ -120,8 +132,8 @@ def add_confirmed_event_observation(
     db.add(row)
     record_audit_event(
         db,
-        actor="Principal Researcher" if role == "principal" else "Research Analyst",
-        actor_role=role,
+        actor=actor.full_name,
+        actor_role=actor.role,
         action_type="CONFIRMED_EVENT_TAGGED",
         target_artifact=f"{payload.date} ({payload.epistemic})",
         vintage_id=payload.vintageId,
@@ -141,12 +153,20 @@ def add_confirmed_event_observation(
 
 
 @router.get("/readiness")
-def get_readiness_gate(db: Session = Depends(get_db)):
+def get_readiness_gate(
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(get_role_context),
+):
     return evaluate_readiness_gate(db)
 
 
 @router.get("/vintages/diff")
-def diff_vintages(vintageA: str, vintageB: str, db: Session = Depends(get_db)):
+def diff_vintages(
+    vintageA: str,
+    vintageB: str,
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(get_role_context),
+):
     return compute_vintage_diff(db, vintageA, vintageB)
 
 
@@ -154,13 +174,14 @@ def diff_vintages(vintageA: str, vintageB: str, db: Session = Depends(get_db)):
 def seal_new_vintage(
     payload: VintageCreatePayload,
     db: Session = Depends(get_db),
-    role: RoleType = Depends(require_roles("principal", "analyst")),
+    actor: ActorContext = Depends(require_actor("principal", "analyst")),
 ):
     snap = create_vintage_snapshot(
         db,
         notes_ar=payload.notesAr,
         notes_en=payload.notesEn,
-        actor_role=role,
+        actor_role=actor.role,
+        actor_name=actor.full_name,
     )
     return DatasetVersionItemDTO(
         vintageId=snap.vintage_id,
@@ -186,7 +207,7 @@ class IngestBatchPayload(BaseModel):
 def ingest_dataset_batch(
     payload: IngestBatchPayload,
     db: Session = Depends(get_db),
-    role: RoleType = Depends(require_roles("principal", "analyst")),
+    actor: ActorContext = Depends(require_actor("principal", "analyst")),
 ):
     rows = (
         parse_csv_observations(payload.csvText)
@@ -198,5 +219,6 @@ def ingest_dataset_batch(
         rows=rows,
         source_code=payload.sourceCode,
         default_epistemic=payload.defaultEpistemic,
-        actor_role=role,
+        actor_role=actor.role,
+        actor_name=actor.full_name,
     )

@@ -4,7 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.governance import RoleType, record_audit_event, require_roles, utc_now_str
+from app.core.governance import (
+    ActorContext,
+    RoleType,
+    record_audit_event,
+    require_actor,
+    require_roles,
+    utc_now_str,
+)
 from app.models.entities import ApprovalRequestORM, DataSeriesPointORM, ExperimentRunORM
 from app.schemas.domain import ApprovalRequestItemDTO, ExperimentCreatePayload, ExperimentRunDTO
 from app.services.modeling_engine import run_rolling_backtest
@@ -40,7 +47,7 @@ def list_experiments(
 def create_experiment(
     payload: ExperimentCreatePayload,
     db: Session = Depends(get_db),
-    role: RoleType = Depends(require_roles("principal", "analyst")),
+    actor: ActorContext = Depends(require_actor("principal", "analyst")),
 ):
     series = db.query(DataSeriesPointORM).order_by(DataSeriesPointORM.date.asc()).all()
     backtest = run_rolling_backtest(series, payload.family, payload.targetHorizon)
@@ -54,14 +61,14 @@ def create_experiment(
         status="COMPLETED",
         demo_error_metric=backtest["rmse"],
         submitted_for_approval=False,
-        author="Principal Researcher" if role == "principal" else "Research Analyst",
+        author=actor.full_name,
         created_at=utc_now_str(),
     )
     db.add(exp)
     record_audit_event(
         db,
         actor=exp.author,
-        actor_role=role,
+        actor_role=actor.role,
         action_type="EXPERIMENT_BACKTEST_SANDBOX",
         target_artifact=f"{exp.id} ({exp.name})",
         vintage_id=exp.vintage_id,
@@ -76,7 +83,7 @@ def create_experiment(
 def submit_experiment_for_approval(
     exp_id: str,
     db: Session = Depends(get_db),
-    role: RoleType = Depends(require_roles("principal", "analyst")),
+    actor: ActorContext = Depends(require_actor("principal", "analyst")),
 ):
     """
     Submits an isolated experiment to the Human Approval Center.
@@ -99,7 +106,7 @@ def submit_experiment_for_approval(
         title_en=f"Candidate Approval Request: {exp.name} (DEMO)",
         target_ref=f"{exp.id} / {exp.family}",
         target_entity_id=None,
-        submitted_by="Principal Researcher" if role == "principal" else "Research Analyst",
+        submitted_by=actor.full_name,
         submitted_at=utc_now_str(),
         status="PENDING",
         checklist_completed=True,
@@ -110,7 +117,7 @@ def submit_experiment_for_approval(
     record_audit_event(
         db,
         actor=req.submitted_by,
-        actor_role=role,
+        actor_role=actor.role,
         action_type="APPROVAL_REQUEST_SUBMITTED",
         target_artifact=f"{req.id} <- {exp.id}",
         vintage_id=exp.vintage_id,

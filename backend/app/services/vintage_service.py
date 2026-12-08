@@ -90,6 +90,7 @@ def create_vintage_snapshot(
     notes_ar: str,
     notes_en: str,
     actor_role: RoleType,
+    actor_name: str | None = None,
 ) -> DatasetVersionORM:
     """Seal a new immutable Data Vintage snapshot based on current series classifications."""
     all_points = db.query(DataSeriesPointORM).all()
@@ -116,7 +117,9 @@ def create_vintage_snapshot(
 
     record_audit_event(
         db,
-        actor="Principal Researcher" if actor_role == "principal" else "Research Analyst",
+        actor=(actor_name or "").strip() or (
+            "Principal Researcher" if actor_role == "principal" else "Research Analyst"
+        ),
         actor_role=actor_role,
         action_type="VINTAGE_SNAPSHOT_SEALED",
         target_artifact=vintage_id,

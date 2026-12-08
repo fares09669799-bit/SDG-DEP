@@ -1,9 +1,17 @@
+from uuid import uuid4
+
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.governance import RoleType, record_audit_event, require_roles, utc_now_str
+from app.core.governance import (
+    ActorContext,
+    RoleType,
+    record_audit_event,
+    require_actor,
+    utc_now_str,
+)
 from app.core.security import create_access_token, decode_access_token, hash_password, verify_password
 from app.models.entities import ResearchUserORM
 
@@ -62,17 +70,36 @@ def login(payload: LoginPayload, db: Session = Depends(get_db)):
 @router.get("/me")
 def get_current_session(
     authorization: str | None = Header(default=None, alias="Authorization"),
+    db: Session = Depends(get_db),
 ):
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Missing Bearer token.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
-    claims = decode_access_token(authorization.split(" ", 1)[1].strip())
+    token = authorization.split(" ", 1)[1].strip()
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing Bearer token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    claims = decode_access_token(token)
+    subject_email = str(claims.get("sub", "")).strip().lower()
+    user = db.query(ResearchUserORM).filter(ResearchUserORM.email == subject_email).first()
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Account is missing or deactivated.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return {
-        "email": claims.get("sub"),
-        "role": claims.get("role"),
-        "fullName": claims.get("name"),
+        "id": user.id,
+        "email": user.email,
+        "role": user.role,
+        "fullName": user.full_name,
+        "isActive": user.is_active,
         "exp": claims.get("exp"),
     }
 
@@ -81,16 +108,18 @@ def get_current_session(
 def create_research_user(
     payload: UserCreatePayload,
     db: Session = Depends(get_db),
-    _role: RoleType = Depends(require_roles("principal")),
+    actor: ActorContext = Depends(require_actor("principal")),
 ):
     normalized_email = payload.email.strip().lower()
+    if "@" not in normalized_email or "." not in normalized_email.split("@", 1)[-1]:
+        raise HTTPException(status_code=422, detail="A valid email address is required.")
     if db.query(ResearchUserORM).filter(ResearchUserORM.email == normalized_email).first():
         raise HTTPException(status_code=409, detail="User with this email already exists.")
 
     new_user = ResearchUserORM(
-        id=f"USR-{normalized_email.split('@')[0].upper()[:12]}",
+        id=f"USR-{uuid4().hex[:10].upper()}",
         email=normalized_email,
-        full_name=payload.fullName,
+        full_name=payload.fullName.strip(),
         role=payload.role,
         password_hash=hash_password(payload.password),
         is_active=True,
@@ -99,12 +128,16 @@ def create_research_user(
     db.add(new_user)
     record_audit_event(
         db,
-        actor="Principal Researcher",
-        actor_role="principal",
+        actor=actor.full_name,
+        actor_role=actor.role,
         action_type="RESEARCH_USER_PROVISIONED",
         target_artifact=normalized_email,
         vintage_id="SYSTEM",
-        payload={"role": payload.role},
+        payload={
+            "created_user_id": new_user.id,
+            "role": payload.role,
+            "actor_email": actor.email,
+        },
     )
     db.commit()
     return {

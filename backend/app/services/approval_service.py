@@ -17,6 +17,8 @@ def process_approval_decision(
     request_id: str,
     payload: ApprovalDecisionPayload,
     actor_role: RoleType,
+    actor_name: str = "Dev Context (Principal)",
+    actor_email: str | None = None,
 ) -> ApprovalRequestORM:
     """
     Human Governance Gate:
@@ -46,10 +48,11 @@ def process_approval_decision(
             detail="Cannot approve request while mandatory governance checklist is incomplete.",
         )
 
+    reviewer_label = actor_name.strip() or actor_email or "Principal"
     now_str = utc_now_str()
     req.status = payload.decision
     req.decision_rationale = payload.rationale
-    req.reviewed_by = "Principal Researcher"
+    req.reviewed_by = reviewer_label
     req.reviewed_at = now_str
 
     action_type = f"APPROVAL_{payload.decision}"
@@ -58,14 +61,14 @@ def process_approval_decision(
         if model:
             model.status = "APPROVED"
             model.aam_eligible = True
-            model.approved_by = "Principal Researcher"
+            model.approved_by = reviewer_label
             model.approved_at = now_str[:10]
             action_type = "MODEL_APPROVED_FOR_AAM"
     elif payload.decision == "APPROVED" and req.type == "REPORT_PUBLICATION" and req.target_entity_id:
         report = db.query(ResearchReportORM).filter(ResearchReportORM.id == req.target_entity_id).first()
         if report:
             report.status = "PUBLISHED"
-            report.approved_by = "Principal Researcher"
+            report.approved_by = reviewer_label
             action_type = "REPORT_PUBLISHED"
     elif payload.decision == "APPROVED" and req.type == "THRESHOLD_VALIDATION" and req.target_entity_id:
         thresh = (
@@ -75,12 +78,12 @@ def process_approval_decision(
         )
         if thresh:
             thresh.maturity = "validated"
-            thresh.approved_by = "Principal Researcher"
+            thresh.approved_by = reviewer_label
             action_type = "WARNING_THRESHOLD_VALIDATED"
 
     record_audit_event(
         db,
-        actor="Principal Researcher",
+        actor=reviewer_label,
         actor_role="principal",
         action_type=action_type,
         target_artifact=f"{req.id} -> {req.target_ref}",
@@ -90,6 +93,7 @@ def process_approval_decision(
             "type": req.type,
             "decision": payload.decision,
             "rationale": payload.rationale,
+            "actor_email": actor_email,
         },
     )
 

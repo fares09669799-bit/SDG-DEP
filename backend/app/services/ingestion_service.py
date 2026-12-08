@@ -22,6 +22,7 @@ def ingest_observation_batch(
     source_code: str,
     default_epistemic: EpistemicClass,
     actor_role: RoleType,
+    actor_name: str | None = None,
 ) -> dict[str, object]:
     """
     Ingest a research batch (from CSV or JSON) preserving strict epistemic classifications:
@@ -117,7 +118,7 @@ def ingest_observation_batch(
 
     audit = record_audit_event(
         db,
-        actor="Data Ingestion Pipeline",
+        actor=(actor_name or "").strip() or "Data Ingestion Pipeline",
         actor_role=actor_role,
         action_type="DATASET_BATCH_INGESTED",
         target_artifact=f"{source_code} -> {new_vintage_id}",

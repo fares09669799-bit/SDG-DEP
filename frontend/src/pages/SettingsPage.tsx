@@ -16,6 +16,7 @@ export function SettingsPage() {
     theme,
     roleContext,
     authUser,
+    authNotice,
     dataSourceMode,
     backendReachable,
     setLocale,
@@ -31,8 +32,9 @@ export function SettingsPage() {
   const [authError, setAuthError] = useState<string | null>(null);
 
   const { data: supabaseStatus } = useQuery({
-    queryKey: ['supabase-status', dataSourceMode],
+    queryKey: ['supabase-status', dataSourceMode, roleContext],
     queryFn: () => researchGateway.getSupabaseStatus(),
+    enabled: dataSourceMode === 'mock' || roleContext === 'principal',
   });
 
   const loginMutation = useMutation({
@@ -240,9 +242,9 @@ export function SettingsPage() {
             </div>
           ) : (
             <div className="space-y-3 text-xs">
-              {authError ? (
+              {authError || authNotice ? (
                 <div className="rounded border border-rose-400 bg-rose-50 px-2.5 py-1.5 text-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
-                  {authError}
+                  {authError ?? authNotice}
                 </div>
               ) : null}
               <div className="grid gap-2 sm:grid-cols-2">

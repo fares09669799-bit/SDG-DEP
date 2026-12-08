@@ -87,5 +87,5 @@ def test_csv_ingestion_detects_revisions_and_seals_vintage(client: TestClient):
     assert dec_row["epistemic"] == "revised"
     assert dec_row["parallelRate"] == 146.0
 
-    audit = client.get("/api/v1/audit").json()
+    audit = client.get("/api/v1/audit", headers={"X-SDG-Role": "analyst"}).json()
     assert any(ev["actionType"] == "DATASET_BATCH_INGESTED" for ev in audit)

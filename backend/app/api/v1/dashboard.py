@@ -40,19 +40,20 @@ def get_dashboard_overview(
     if role == "viewer":
         model_rows = [m for m in model_rows if m.status == "APPROVED"]
     regime_latest = db.query(RegimeTimelineORM).order_by(RegimeTimelineORM.period.desc()).first()
-    audit_rows = db.query(AuditEventORM).order_by(AuditEventORM.timestamp.desc()).limit(5).all()
-
-    activities = [
-        ActivityLogItemDTO(
-            id=ev.id,
-            timestamp=ev.timestamp,
-            actor=ev.actor,
-            messageAr=f"{ev.action_type}: {ev.target_artifact}",
-            messageEn=f"{ev.action_type}: {ev.target_artifact}",
-            route="/audit",
-        )
-        for ev in audit_rows
-    ]
+    activities: list[ActivityLogItemDTO] = []
+    if role != "viewer":
+        audit_rows = db.query(AuditEventORM).order_by(AuditEventORM.timestamp.desc()).limit(5).all()
+        activities = [
+            ActivityLogItemDTO(
+                id=ev.id,
+                timestamp=ev.timestamp,
+                actor=ev.actor,
+                messageAr=f"{ev.action_type}: {ev.target_artifact}",
+                messageEn=f"{ev.action_type}: {ev.target_artifact}",
+                route="/audit",
+            )
+            for ev in audit_rows
+        ]
 
     return {
         "series": [

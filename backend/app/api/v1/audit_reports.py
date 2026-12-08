@@ -2,7 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.governance import RoleType, get_role_context, require_roles
+from app.core.governance import (
+    ActorContext,
+    RoleType,
+    get_role_context,
+    require_actor,
+    require_roles,
+)
 from app.models.entities import AuditEventORM, ResearchReportORM
 from app.schemas.domain import (
     ApprovalRequestItemDTO,
@@ -21,7 +27,10 @@ router = APIRouter(tags=["Audit & Research Reports"])
 
 
 @router.get("/audit", response_model=list[AuditEventItemDTO])
-def list_audit_events(db: Session = Depends(get_db)):
+def list_audit_events(
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(require_roles("principal", "analyst")),
+):
     rows = db.query(AuditEventORM).order_by(AuditEventORM.timestamp.desc()).all()
     return [
         AuditEventItemDTO(
@@ -40,7 +49,11 @@ def list_audit_events(db: Session = Depends(get_db)):
 
 
 @router.get("/audit/verify/{manifest_hash}")
-def verify_reproducibility_manifest(manifest_hash: str, db: Session = Depends(get_db)):
+def verify_reproducibility_manifest(
+    manifest_hash: str,
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(require_roles("principal", "analyst")),
+):
     row = db.query(AuditEventORM).filter(AuditEventORM.manifest_hash == manifest_hash).first()
     if row is None:
         raise HTTPException(
@@ -87,7 +100,7 @@ def list_research_reports(
 def create_research_report_draft(
     payload: ReportCreatePayload,
     db: Session = Depends(get_db),
-    role: RoleType = Depends(require_roles("principal", "analyst")),
+    actor: ActorContext = Depends(require_actor("principal", "analyst")),
 ):
     rep = create_report_draft(
         db,
@@ -95,7 +108,8 @@ def create_research_report_draft(
         title_en=payload.titleEn,
         report_type=payload.type,
         vintage_id=payload.vintageId,
-        actor_role=role,
+        actor_role=actor.role,
+        actor_name=actor.full_name,
     )
     return ResearchReportItemDTO(
         id=rep.id,
@@ -115,9 +129,14 @@ def create_research_report_draft(
 def submit_research_report(
     report_id: str,
     db: Session = Depends(get_db),
-    role: RoleType = Depends(require_roles("principal", "analyst")),
+    actor: ActorContext = Depends(require_actor("principal", "analyst")),
 ):
-    req = submit_report_for_publication(db, report_id=report_id, actor_role=role)
+    req = submit_report_for_publication(
+        db,
+        report_id=report_id,
+        actor_role=actor.role,
+        actor_name=actor.full_name,
+    )
     return ApprovalRequestItemDTO(
         id=req.id,
         type=req.type,  # type: ignore[arg-type]
@@ -134,8 +153,12 @@ def submit_research_report(
 
 
 @router.get("/reports/{report_id}/manifest")
-def export_report_manifest(report_id: str, db: Session = Depends(get_db)):
-    return build_report_manifest_bundle(db, report_id)
+def export_report_manifest(
+    report_id: str,
+    db: Session = Depends(get_db),
+    role: RoleType = Depends(get_role_context),
+):
+    return build_report_manifest_bundle(db, report_id, actor_role=role)
 
 
 @router.get("/reports/{report_id}/export")
@@ -143,7 +166,8 @@ def export_formatted_report(
     report_id: str,
     format: str = "markdown",
     db: Session = Depends(get_db),
+    role: RoleType = Depends(get_role_context),
 ):
     if format not in ("markdown", "latex"):
         raise HTTPException(status_code=400, detail="Unsupported format. Use markdown or latex.")
-    return render_report_document(db, report_id, format)
+    return render_report_document(db, report_id, format, actor_role=role)

@@ -3,6 +3,7 @@ import os
 
 from sqlalchemy.orm import Session
 
+from app.core.config import is_production_like, settings
 from app.core.security import hash_password
 from app.models.entities import (
     AAMDecisionORM,
@@ -24,13 +25,25 @@ from app.models.entities import (
 )
 
 
-def seed_demo_data(db: Session) -> None:
+def seed_demo_data(db: Session, *, dev_password: str | None = None) -> None:
     """
-    Idempotently seed Phase 2 DEMO placeholder datasets so every endpoint serves
-    consistent, governance-compliant demonstration records without touching live markets.
+    Idempotently seed Phase 2 DEMO placeholder datasets strictly in non-production
+    environments. Refuses execution in staging/production or without an explicit password.
+    Never modifies or overwrites existing user accounts.
     """
+    if is_production_like(settings):
+        raise RuntimeError(
+            f"Demo seeding is strictly forbidden when APP_ENV={settings.app_env!r}."
+        )
+
     if db.query(ResearchUserORM).count() == 0:
-        dev_pass = os.getenv("DEV_RESEARCH_PASSWORD", "SDG-DeP-Dev!2026")
+        env_password = (dev_password or os.getenv("DEV_RESEARCH_PASSWORD", "")).strip()
+        if not env_password:
+            if settings.app_env.strip().lower() == "test":
+                raise RuntimeError("Test fixture must pass an explicit dev_password.")
+            raise RuntimeError(
+                "DEV_RESEARCH_PASSWORD must be configured explicitly before seeding demo accounts."
+            )
         db.add_all(
             [
                 ResearchUserORM(
@@ -38,7 +51,7 @@ def seed_demo_data(db: Session) -> None:
                     email="principal@sdg-dep.local",
                     full_name="Principal Researcher",
                     role="principal",
-                    password_hash=hash_password(dev_pass),
+                    password_hash=hash_password(env_password),
                     is_active=True,
                     created_at="2026-12-08 00:00:00 UTC",
                 ),
@@ -47,7 +60,7 @@ def seed_demo_data(db: Session) -> None:
                     email="analyst@sdg-dep.local",
                     full_name="Research Analyst",
                     role="analyst",
-                    password_hash=hash_password(dev_pass),
+                    password_hash=hash_password(env_password),
                     is_active=True,
                     created_at="2026-12-08 00:00:00 UTC",
                 ),
@@ -56,7 +69,7 @@ def seed_demo_data(db: Session) -> None:
                     email="viewer@sdg-dep.local",
                     full_name="Institutional Viewer",
                     role="viewer",
-                    password_hash=hash_password(dev_pass),
+                    password_hash=hash_password(env_password),
                     is_active=True,
                     created_at="2026-12-08 00:00:00 UTC",
                 ),
@@ -771,3 +784,18 @@ def seed_demo_data(db: Session) -> None:
     )
 
     db.commit()
+
+
+if __name__ == "__main__":
+    from app.core.database import Base, SessionLocal, engine
+
+    if is_production_like(settings):
+        raise SystemExit(f"Refusing demo seed CLI in APP_ENV={settings.app_env!r}.")
+    if settings.auto_create_tables:
+        Base.metadata.create_all(bind=engine)
+    session = SessionLocal()
+    try:
+        seed_demo_data(session)
+        print("Demo seed completed successfully.")
+    finally:
+        session.close()

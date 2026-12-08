@@ -4,7 +4,12 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.governance import RoleType, get_role_context, require_roles
+from app.core.governance import (
+    ActorContext,
+    RoleType,
+    get_role_context,
+    require_actor,
+)
 from app.models.entities import AAMDecisionORM, AAMWeightORM, ModelRegistryORM, RegimeTimelineORM
 from app.schemas.domain import (
     AAMDecisionRecordDTO,
@@ -48,7 +53,10 @@ def list_models(
 
 
 @router.get("/aam/overview")
-def get_aam_overview(db: Session = Depends(get_db)):
+def get_aam_overview(
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(get_role_context),
+):
     weights = db.query(AAMWeightORM).all()
     decisions = db.query(AAMDecisionORM).order_by(AAMDecisionORM.timestamp.desc()).all()
     approved_models = (
@@ -110,9 +118,14 @@ def get_aam_overview(db: Session = Depends(get_db)):
 def trigger_aam_recompute(
     payload: AAMRecomputePayload,
     db: Session = Depends(get_db),
-    role: RoleType = Depends(require_roles("principal", "analyst")),
+    actor: ActorContext = Depends(require_actor("principal", "analyst")),
 ):
-    decision = recompute_governed_aam(db, payload, actor_role=role)
+    decision = recompute_governed_aam(
+        db,
+        payload,
+        actor_role=actor.role,
+        actor_name=actor.full_name,
+    )
     return AAMDecisionRecordDTO(
         runId=decision.run_id,
         timestamp=decision.timestamp,

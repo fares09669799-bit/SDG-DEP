@@ -15,6 +15,7 @@ interface PlatformState {
   roleContext: UserRoleContext;
   authToken: string | null;
   authUser: AuthUserSession | null;
+  authNotice: string | null;
   activeVintage: string;
   dataSourceMode: DataSourceMode;
   backendReachable: boolean;
@@ -26,7 +27,8 @@ interface PlatformState {
   toggleTheme: () => void;
   setRoleContext: (role: UserRoleContext) => void;
   setAuthSession: (token: string, user: AuthUserSession) => void;
-  clearAuthSession: () => void;
+  clearAuthSession: (notice?: string | null) => void;
+  setAuthNotice: (notice: string | null) => void;
   setActiveVintage: (vintage: string) => void;
   setDataSourceMode: (mode: DataSourceMode) => void;
   setBackendReachable: (reachable: boolean) => void;
@@ -55,9 +57,10 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
   return {
     locale: 'ar',
     theme: 'light',
-    roleContext: 'principal',
+    roleContext: 'viewer',
     authToken: null,
     authUser: null,
+    authNotice: null,
     activeVintage: 'VINTAGE-DEMO-2026-12-08',
     dataSourceMode: initialMode,
     backendReachable: false,
@@ -86,10 +89,15 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
       set({ theme: next });
     },
 
-    setRoleContext: (roleContext) => set({ roleContext }),
+    setRoleContext: (roleContext) => {
+      if (get().authUser) return;
+      set({ roleContext });
+    },
     setAuthSession: (authToken, authUser) =>
-      set({ authToken, authUser, roleContext: authUser.role }),
-    clearAuthSession: () => set({ authToken: null, authUser: null }),
+      set({ authToken, authUser, roleContext: authUser.role, authNotice: null }),
+    clearAuthSession: (notice = null) =>
+      set({ authToken: null, authUser: null, roleContext: 'viewer', authNotice: notice }),
+    setAuthNotice: (authNotice) => set({ authNotice }),
     setActiveVintage: (activeVintage) => set({ activeVintage }),
     setDataSourceMode: (dataSourceMode) => set({ dataSourceMode }),
     setBackendReachable: (backendReachable) => set({ backendReachable }),

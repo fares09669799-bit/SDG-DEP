@@ -27,14 +27,16 @@ export async function apiRequest<T>(
   endpoint: string,
   options?: { method?: 'GET' | 'POST'; body?: unknown },
 ): Promise<T> {
-  const { roleContext, authToken, setBackendReachable } = usePlatformStore.getState();
+  const { roleContext, authToken, setBackendReachable, clearAuthSession, setAuthNotice } =
+    usePlatformStore.getState();
 
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'X-SDG-Role': roleContext,
   };
   if (authToken) {
     headers.Authorization = `Bearer ${authToken}`;
+  } else {
+    headers['X-SDG-Role'] = roleContext;
   }
 
   const res = await fetch(`${API_CONFIG.baseUrl}${endpoint}`, {
@@ -51,6 +53,15 @@ export async function apiRequest<T>(
     } catch {
       // ignore non-json error body
     }
+
+    if (res.status === 401 && endpoint !== '/auth/login') {
+      if (authToken) {
+        clearAuthSession('Session expired or revoked. Please sign in again.');
+      } else {
+        setAuthNotice('Authentication required. Please sign in on the Settings page.');
+      }
+    }
+
     throw new ApiClientError(res.status, detail);
   }
 

@@ -34,7 +34,7 @@ def test_phase5_economic_analytics_backtest_and_isolated_sandbox(client: TestCli
 
 
 def test_phase6_threshold_governance_and_supabase_status(client: TestClient):
-    supa = client.get("/api/v1/system/supabase-status")
+    supa = client.get("/api/v1/system/supabase-status", headers={"X-SDG-Role": "principal"})
     assert supa.status_code == 200
     assert supa.json()["projectRef"] == "ridgevvxlgtequajttjx"
     assert "ml" in supa.json()["alignedSchemas"]
@@ -53,10 +53,15 @@ def test_phase6_threshold_governance_and_supabase_status(client: TestClient):
     apr_id = proposed.json()["approvalRequestId"]
     assert proposed.json()["maturity"] == "experimental"
 
-    # Principal Researcher validates via Approval Center
+    # Principal Researcher validates via authenticated JWT in Approval Center
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "principal@sdg-dep.local", "password": "SDG-DeP-Dev!2026"},
+    )
+    principal_token = login_res.json()["accessToken"]
     approved = client.post(
         f"/api/v1/approvals/{apr_id}/decide",
-        headers={"X-SDG-Role": "principal"},
+        headers={"Authorization": f"Bearer {principal_token}"},
         json={"decision": "APPROVED", "rationale": "Backtested false-alarm rate acceptable."},
     )
     assert approved.status_code == 200

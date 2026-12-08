@@ -43,6 +43,7 @@ def run_governed_forecast(
     horizon: str,
     vintage_id: str,
     actor_role: RoleType,
+    actor_name: str | None = None,
     override_shock_pct: float = 0.0,
 ) -> dict[str, object]:
     """
@@ -174,7 +175,7 @@ def run_governed_forecast(
 
     record_audit_event(
         db,
-        actor="Governed Forecast Engine",
+        actor=(actor_name or "").strip() or "Governed Forecast Engine",
         actor_role=actor_role,
         action_type="FORECAST_RUN_EXECUTED",
         target_artifact=f"{run_id} ({horizon})",

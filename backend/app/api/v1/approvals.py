@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.governance import RoleType, get_role_context
+from app.core.governance import ActorContext, RoleType, require_actor, require_roles
 from app.models.entities import ApprovalRequestORM
 from app.schemas.domain import ApprovalDecisionPayload, ApprovalRequestItemDTO
 from app.services.approval_service import process_approval_decision
@@ -30,7 +30,10 @@ def _to_approval_dto(r: ApprovalRequestORM) -> ApprovalRequestItemDTO:
 
 
 @router.get("", response_model=list[ApprovalRequestItemDTO])
-def list_approvals(db: Session = Depends(get_db)):
+def list_approvals(
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(require_roles("principal", "analyst")),
+):
     rows = db.query(ApprovalRequestORM).order_by(ApprovalRequestORM.submitted_at.desc()).all()
     return [_to_approval_dto(r) for r in rows]
 
@@ -40,12 +43,14 @@ def decide_approval(
     request_id: str,
     payload: ApprovalDecisionPayload,
     db: Session = Depends(get_db),
-    role: RoleType = Depends(get_role_context),
+    actor: ActorContext = Depends(require_actor("principal")),
 ):
     req = process_approval_decision(
         db,
         request_id=request_id,
         payload=payload,
-        actor_role=role,
+        actor_role=actor.role,
+        actor_name=actor.full_name,
+        actor_email=actor.email,
     )
     return _to_approval_dto(req)

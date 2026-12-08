@@ -67,7 +67,10 @@ def test_governed_forecast_run_and_exploratory_maturity(client: TestClient):
     assert d_exp["isExploratory"] is True
     assert d_exp["thresholdMaturity"] == "experimental"
 
-    verify = client.get(f"/api/v1/audit/verify/{d_exp['manifestHash']}")
+    verify = client.get(
+        f"/api/v1/audit/verify/{d_exp['manifestHash']}",
+        headers={"X-SDG-Role": "analyst"},
+    )
     assert verify.status_code == 200
     assert verify.json()["actionType"] == "FORECAST_RUN_EXECUTED"
 
