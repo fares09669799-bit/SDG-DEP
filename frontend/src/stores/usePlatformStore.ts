@@ -1,0 +1,71 @@
+import { create } from 'zustand';
+import type { Locale, ThemeMode, UserRoleContext } from '../types/domain';
+
+interface PlatformState {
+  locale: Locale;
+  theme: ThemeMode;
+  roleContext: UserRoleContext;
+  activeVintage: string;
+  sidebarCollapsed: boolean;
+  mobileDrawerOpen: boolean;
+  setLocale: (locale: Locale) => void;
+  toggleLocale: () => void;
+  setTheme: (theme: ThemeMode) => void;
+  toggleTheme: () => void;
+  setRoleContext: (role: UserRoleContext) => void;
+  setActiveVintage: (vintage: string) => void;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  setMobileDrawerOpen: (open: boolean) => void;
+}
+
+function applyDocumentPreferences(locale: Locale, theme: ThemeMode): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.lang = locale;
+  root.dir = locale === 'ar' ? 'rtl' : 'ltr';
+  if (theme === 'dark') {
+    root.classList.add('dark');
+  } else {
+    root.classList.remove('dark');
+  }
+}
+
+export const usePlatformStore = create<PlatformState>((set, get) => {
+  applyDocumentPreferences('ar', 'light');
+
+  return {
+    locale: 'ar',
+    theme: 'light',
+    roleContext: 'principal',
+    activeVintage: 'VINTAGE-DEMO-2026-12-08',
+    sidebarCollapsed: false,
+    mobileDrawerOpen: false,
+
+    setLocale: (locale) => {
+      applyDocumentPreferences(locale, get().theme);
+      set({ locale });
+    },
+
+    toggleLocale: () => {
+      const next: Locale = get().locale === 'ar' ? 'en' : 'ar';
+      applyDocumentPreferences(next, get().theme);
+      set({ locale: next });
+    },
+
+    setTheme: (theme) => {
+      applyDocumentPreferences(get().locale, theme);
+      set({ theme });
+    },
+
+    toggleTheme: () => {
+      const next: ThemeMode = get().theme === 'light' ? 'dark' : 'light';
+      applyDocumentPreferences(get().locale, next);
+      set({ theme: next });
+    },
+
+    setRoleContext: (roleContext) => set({ roleContext }),
+    setActiveVintage: (activeVintage) => set({ activeVintage }),
+    setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+    setMobileDrawerOpen: (mobileDrawerOpen) => set({ mobileDrawerOpen }),
+  };
+});

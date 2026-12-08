@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  html[lang='en'] {
+    font-family: 'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Enforce international econometric time-axis direction (Left-to-Right) inside RTL layouts */
+.chart-ltr-axis {
+  direction: ltr;
+}
+
+/* Subtle hatched pattern for experimental thresholds */
+.experimental-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(194, 65, 12, 0.08),
+    rgba(194, 65, 12, 0.08) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+}
