@@ -27,14 +27,19 @@ export async function apiRequest<T>(
   endpoint: string,
   options?: { method?: 'GET' | 'POST'; body?: unknown },
 ): Promise<T> {
-  const { roleContext, setBackendReachable } = usePlatformStore.getState();
+  const { roleContext, authToken, setBackendReachable } = usePlatformStore.getState();
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-SDG-Role': roleContext,
+  };
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
 
   const res = await fetch(`${API_CONFIG.baseUrl}${endpoint}`, {
     method: options?.method ?? 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-SDG-Role': roleContext,
-    },
+    headers,
     body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 

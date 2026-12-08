@@ -42,7 +42,9 @@ def health_check():
         "service": settings.app_name,
         "version": settings.app_version,
         "demoMode": settings.demo_mode,
-        "authNotice": "Phase 2 uses governance role header context; cryptographic auth is deferred.",
+        "authRequired": settings.auth_required,
+        "supabaseConfigured": bool(settings.supabase_url and settings.supabase_publishable_key),
+        "databaseEngine": "postgresql" if "postgres" in settings.database_url else "sqlite",
     }
 
 

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EpistemicBadge } from '../components/common/EpistemicBadge';
@@ -9,15 +9,45 @@ import { researchGateway } from '../services/researchGateway';
 import { usePlatformStore } from '../stores/usePlatformStore';
 import type { EpistemicClass } from '../types/domain';
 
+const SAMPLE_CSV = `date,officialRate,parallelRate,epistemic,eventNote
+2026-12-09,110.0,145.5,observed,Phase 4 CBOS/P2P verification batch`;
+
 export function DataCenterPage() {
   const { t } = useTranslation();
   const locale = usePlatformStore((s) => s.locale);
   const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
+  const roleContext = usePlatformStore((s) => s.roleContext);
+  const queryClient = useQueryClient();
+
   const [epistemicFilter, setEpistemicFilter] = useState<'all' | EpistemicClass>('all');
+  const [sourceCode, setSourceCode] = useState('CBOS');
+  const [defaultEpistemic, setDefaultEpistemic] = useState<EpistemicClass>('observed');
+  const [csvText, setCsvText] = useState(SAMPLE_CSV);
+  const [ingestMessage, setIngestMessage] = useState<string | null>(null);
 
   const { data } = useQuery({
     queryKey: ['data-center-bundle', dataSourceMode],
     queryFn: () => researchGateway.getDataCenterBundle(),
+  });
+
+  const ingestMutation = useMutation({
+    mutationFn: () =>
+      researchGateway.ingestDatasetBatch({
+        sourceCode,
+        defaultEpistemic,
+        csvText,
+      }),
+    onSuccess: (res) => {
+      setIngestMessage(
+        `Ingested into ${res.vintageId} (+${res.insertedCount} inserted, ${res.revisedCount} revised)`,
+      );
+      void queryClient.invalidateQueries({ queryKey: ['data-center-bundle'] });
+      void queryClient.invalidateQueries({ queryKey: ['data-quality-metrics'] });
+      void queryClient.invalidateQueries({ queryKey: ['audit-events'] });
+    },
+    onError: (err: Error) => {
+      setIngestMessage(`Error: ${err.message}`);
+    },
   });
 
   const filteredObservations =
@@ -27,14 +57,72 @@ export function DataCenterPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('dataCenter.title')}
-        subtitle={t('dataCenter.subtitle')}
-      />
+      <PageHeader title={t('dataCenter.title')} subtitle={t('dataCenter.subtitle')} />
 
       <div className="rounded-md border border-blue-300/60 bg-blue-50/70 px-4 py-2.5 text-xs text-blue-950 dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-200">
         {t('dataCenter.provenanceNote')}
       </div>
+
+      {/* Phase 4 CSV Observation Ingestion Panel */}
+      {roleContext !== 'viewer' && dataSourceMode === 'api' ? (
+        <Panel
+          title="Ingest Research Observation Batch (CSV)"
+          provenance="Aligned with Supabase ingestion.data_sources · Automatically detects revisions & seals Data Vintage"
+        >
+          <div className="space-y-3 text-xs">
+            <div className="flex flex-wrap gap-3">
+              <label className="flex items-center gap-2">
+                <span className="text-muted-light dark:text-muted-dark">Source:</span>
+                <select
+                  value={sourceCode}
+                  onChange={(e) => setSourceCode(e.target.value)}
+                  className="rounded border border-border-light bg-canvas-light px-2 py-1 font-mono dark:border-border-dark dark:bg-canvas-dark"
+                >
+                  <option value="CBOS">CBOS</option>
+                  <option value="WORLD_BANK_RTFX">WORLD_BANK_RTFX</option>
+                  <option value="BINANCE_P2P">BINANCE_P2P</option>
+                  <option value="SUDAEXCH">SUDAEXCH</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-2">
+                <span className="text-muted-light dark:text-muted-dark">Default Class:</span>
+                <select
+                  value={defaultEpistemic}
+                  onChange={(e) => setDefaultEpistemic(e.target.value as EpistemicClass)}
+                  className="rounded border border-border-light bg-canvas-light px-2 py-1 dark:border-border-dark dark:bg-canvas-dark"
+                >
+                  <option value="observed">Observed</option>
+                  <option value="estimated">Estimated</option>
+                  <option value="derived">Derived</option>
+                  <option value="revised">Revised</option>
+                </select>
+              </label>
+            </div>
+            <textarea
+              dir="ltr"
+              rows={3}
+              value={csvText}
+              onChange={(e) => setCsvText(e.target.value)}
+              className="w-full rounded border border-border-light bg-canvas-light p-2 font-mono text-[11px] dark:border-border-dark dark:bg-canvas-dark"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={ingestMutation.isPending}
+                onClick={() => ingestMutation.mutate()}
+                className="rounded bg-brand px-3 py-1.5 font-medium text-white hover:bg-brand-light disabled:opacity-50 dark:bg-brand-dark dark:text-canvas-dark"
+              >
+                {ingestMutation.isPending ? 'Ingesting...' : 'Ingest & Seal Vintage'}
+              </button>
+              {ingestMessage ? (
+                <span className="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+                  {ingestMessage}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </Panel>
+      ) : null}
 
       {/* Data Sources */}
       <Panel

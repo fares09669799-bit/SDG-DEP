@@ -11,14 +11,17 @@ from app.models.entities import (
     DataSourceORM,
     DatasetVersionORM,
 )
+from pydantic import BaseModel, Field
 from app.schemas.domain import (
     ConfirmedEventCreatePayload,
     DataQualityMetricDTO,
     DataSeriesPointDTO,
     DataSourceItemDTO,
     DatasetVersionItemDTO,
+    EpistemicClass,
     VintageCreatePayload,
 )
+from app.services.ingestion_service import ingest_observation_batch, parse_csv_observations
 from app.services.vintage_service import (
     compute_vintage_diff,
     create_vintage_snapshot,
@@ -169,4 +172,31 @@ def seal_new_vintage(
         readinessStatus=snap.readiness_status,  # type: ignore[arg-type]
         notesAr=snap.notes_ar,
         notesEn=snap.notes_en,
+    )
+
+
+class IngestBatchPayload(BaseModel):
+    sourceCode: str = Field(default="CBOS", min_length=2, max_length=64)
+    defaultEpistemic: EpistemicClass = "observed"
+    csvText: str | None = None
+    records: list[dict[str, object]] | None = None
+
+
+@router.post("/ingest", status_code=status.HTTP_201_CREATED)
+def ingest_dataset_batch(
+    payload: IngestBatchPayload,
+    db: Session = Depends(get_db),
+    role: RoleType = Depends(require_roles("principal", "analyst")),
+):
+    rows = (
+        parse_csv_observations(payload.csvText)
+        if payload.csvText
+        else (payload.records or [])
+    )
+    return ingest_observation_batch(
+        db,
+        rows=rows,
+        source_code=payload.sourceCode,
+        default_epistemic=payload.defaultEpistemic,
+        actor_role=role,
     )

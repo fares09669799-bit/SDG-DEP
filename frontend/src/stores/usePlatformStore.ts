@@ -3,10 +3,18 @@ import type { Locale, ThemeMode, UserRoleContext } from '../types/domain';
 
 export type DataSourceMode = 'mock' | 'api';
 
+export interface AuthUserSession {
+  email: string;
+  fullName: string;
+  role: UserRoleContext;
+}
+
 interface PlatformState {
   locale: Locale;
   theme: ThemeMode;
   roleContext: UserRoleContext;
+  authToken: string | null;
+  authUser: AuthUserSession | null;
   activeVintage: string;
   dataSourceMode: DataSourceMode;
   backendReachable: boolean;
@@ -17,6 +25,8 @@ interface PlatformState {
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
   setRoleContext: (role: UserRoleContext) => void;
+  setAuthSession: (token: string, user: AuthUserSession) => void;
+  clearAuthSession: () => void;
   setActiveVintage: (vintage: string) => void;
   setDataSourceMode: (mode: DataSourceMode) => void;
   setBackendReachable: (reachable: boolean) => void;
@@ -46,6 +56,8 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     locale: 'ar',
     theme: 'light',
     roleContext: 'principal',
+    authToken: null,
+    authUser: null,
     activeVintage: 'VINTAGE-DEMO-2026-12-08',
     dataSourceMode: initialMode,
     backendReachable: false,
@@ -75,6 +87,9 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     },
 
     setRoleContext: (roleContext) => set({ roleContext }),
+    setAuthSession: (authToken, authUser) =>
+      set({ authToken, authUser, roleContext: authUser.role }),
+    clearAuthSession: () => set({ authToken: null, authUser: null }),
     setActiveVintage: (activeVintage) => set({ activeVintage }),
     setDataSourceMode: (dataSourceMode) => set({ dataSourceMode }),
     setBackendReachable: (backendReachable) => set({ backendReachable }),

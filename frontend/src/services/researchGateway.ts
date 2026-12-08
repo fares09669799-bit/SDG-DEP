@@ -292,4 +292,27 @@ export const researchGateway = {
   async getReportManifest(reportId: string): Promise<Record<string, unknown>> {
     return apiRequest<Record<string, unknown>>(`/reports/${reportId}/manifest`);
   },
+
+  async loginResearcher(payload: { email: string; password: string }): Promise<{
+    accessToken: string;
+    tokenType: string;
+    user: { id: string; email: string; fullName: string; role: 'principal' | 'analyst' | 'viewer' };
+  }> {
+    return apiRequest('/auth/login', { method: 'POST', body: payload });
+  },
+
+  async ingestDatasetBatch(payload: {
+    sourceCode: string;
+    defaultEpistemic: 'observed' | 'estimated' | 'derived' | 'revised';
+    csvText: string;
+  }): Promise<{
+    vintageId: string;
+    sourceCode: string;
+    insertedCount: number;
+    revisedCount: number;
+    readinessStatus: string;
+    manifestHash: string;
+  }> {
+    return apiRequest('/data/ingest', { method: 'POST', body: payload });
+  },
 };

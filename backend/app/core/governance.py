@@ -7,6 +7,8 @@ from uuid import uuid4
 from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+from app.core.security import decode_access_token
 from app.models.entities import AuditEventORM
 
 RoleType = Literal["principal", "analyst", "viewer"]
@@ -24,14 +26,34 @@ def compute_manifest_hash(payload: dict[str, object]) -> str:
 
 
 def get_role_context(
-    x_sdg_role: str | None = Header(default="principal", alias="X-SDG-Role"),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+    x_sdg_role: str | None = Header(default=None, alias="X-SDG-Role"),
 ) -> RoleType:
     """
-    Phase 2 governance role header extractor.
-    Note: Full cryptographic authentication (JWT/OIDC) is deferred to a future security phase;
-    this header enforces server-side RBAC boundaries during research workflows.
+    Phase 4 RBAC resolver:
+    - If Authorization: Bearer <jwt> is supplied, cryptographically verifies HS256 JWT and reads its role claim.
+    - If AUTH_REQUIRED=true and no valid Bearer token is present, rejects with 401 Unauthorized.
+    - In local research mode (AUTH_REQUIRED=false), falls back to X-SDG-Role header (defaulting to principal for local dev compatibility).
     """
-    normalized = (x_sdg_role or "viewer").strip().lower()
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+        claims = decode_access_token(token)
+        role_claim = str(claims.get("role", "")).strip().lower()
+        if role_claim not in ("principal", "analyst", "viewer"):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="JWT token contains an invalid governance role claim.",
+            )
+        return role_claim  # type: ignore[return-value]
+
+    if settings.auth_required:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required: supply Authorization Bearer JWT.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    normalized = (x_sdg_role or "principal").strip().lower()
     if normalized not in ("principal", "analyst", "viewer"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

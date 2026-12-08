@@ -1,7 +1,9 @@
 import json
+import os
 
 from sqlalchemy.orm import Session
 
+from app.core.security import hash_password
 from app.models.entities import (
     AAMDecisionORM,
     AAMWeightORM,
@@ -17,6 +19,7 @@ from app.models.entities import (
     ModelRegistryORM,
     RegimeTimelineORM,
     ResearchReportORM,
+    ResearchUserORM,
 )
 
 
@@ -25,6 +28,41 @@ def seed_demo_data(db: Session) -> None:
     Idempotently seed Phase 2 DEMO placeholder datasets so every endpoint serves
     consistent, governance-compliant demonstration records without touching live markets.
     """
+    if db.query(ResearchUserORM).count() == 0:
+        dev_pass = os.getenv("DEV_RESEARCH_PASSWORD", "SDG-DeP-Dev!2026")
+        db.add_all(
+            [
+                ResearchUserORM(
+                    id="USR-PRINCIPAL",
+                    email="principal@sdg-dep.local",
+                    full_name="Principal Researcher",
+                    role="principal",
+                    password_hash=hash_password(dev_pass),
+                    is_active=True,
+                    created_at="2026-12-08 00:00:00 UTC",
+                ),
+                ResearchUserORM(
+                    id="USR-ANALYST",
+                    email="analyst@sdg-dep.local",
+                    full_name="Research Analyst",
+                    role="analyst",
+                    password_hash=hash_password(dev_pass),
+                    is_active=True,
+                    created_at="2026-12-08 00:00:00 UTC",
+                ),
+                ResearchUserORM(
+                    id="USR-VIEWER",
+                    email="viewer@sdg-dep.local",
+                    full_name="Institutional Viewer",
+                    role="viewer",
+                    password_hash=hash_password(dev_pass),
+                    is_active=True,
+                    created_at="2026-12-08 00:00:00 UTC",
+                ),
+            ]
+        )
+        db.commit()
+
     if db.query(DatasetVersionORM).count() > 0:
         return
 
