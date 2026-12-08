@@ -52,6 +52,7 @@ export const ar = {
       dashboard: 'لوحة البحث الرئيسية',
       dataCenter: 'مركز ذكاء البيانات',
       dataQuality: 'جودة البيانات',
+      economics: 'الذكاء الاقتصادي',
       regimes: 'اكتشاف الأنظمة',
       aam: 'مركز تحكم AAM',
       registry: 'سجل النماذج',

@@ -2,7 +2,12 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.governance import RoleType, record_audit_event, utc_now_str
-from app.models.entities import ApprovalRequestORM, ModelRegistryORM, ResearchReportORM
+from app.models.entities import (
+    ApprovalRequestORM,
+    EarlyWarningThresholdORM,
+    ModelRegistryORM,
+    ResearchReportORM,
+)
 from app.schemas.domain import ApprovalDecisionPayload
 
 
@@ -62,6 +67,16 @@ def process_approval_decision(
             report.status = "PUBLISHED"
             report.approved_by = "Principal Researcher"
             action_type = "REPORT_PUBLISHED"
+    elif payload.decision == "APPROVED" and req.type == "THRESHOLD_VALIDATION" and req.target_entity_id:
+        thresh = (
+            db.query(EarlyWarningThresholdORM)
+            .filter(EarlyWarningThresholdORM.id == req.target_entity_id)
+            .first()
+        )
+        if thresh:
+            thresh.maturity = "validated"
+            thresh.approved_by = "Principal Researcher"
+            action_type = "WARNING_THRESHOLD_VALIDATED"
 
     record_audit_event(
         db,

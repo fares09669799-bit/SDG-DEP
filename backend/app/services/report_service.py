@@ -160,3 +160,61 @@ def build_report_manifest_bundle(db: Session, report_id: str) -> dict[str, objec
             ],
         },
     }
+
+
+def render_report_document(db: Session, report_id: str, fmt: str) -> dict[str, str]:
+    """Render a reproducible Research Report in Markdown or LaTeX + BibTeX format."""
+    bundle = build_report_manifest_bundle(db, report_id)
+    rep = bundle["report"]  # type: ignore[assignment]
+    manifest = bundle["reproducibilityManifest"]  # type: ignore[assignment]
+    models_lines = "\n".join(
+        f"- `{m['id']}` ({m['name']} — `{m['version']}`)"
+        for m in manifest["approvedModelPool"]  # type: ignore[index]
+    )
+    horizons_lines = "\n".join(
+        f"| {h['horizon']} | {h['demoMedianRate']} | {h['warningStatus']} | {h['thresholdMaturity']} |"
+        for h in manifest["horizonSummaries"]  # type: ignore[index]
+    )
+
+    if fmt == "latex":
+        latex_models = "\n".join(
+            f"  \\item \\texttt{{{m['id']}}} ({m['name']}, \\texttt{{{m['version']}}})"
+            for m in manifest["approvedModelPool"]  # type: ignore[index]
+        )
+        content = (
+            f"\\section*{{{rep['titleEn']}}}\n"  # type: ignore[index]
+            f"\\textbf{{Report ID:}} \\texttt{{{rep['id']}}} \\\\\n"  # type: ignore[index]
+            f"\\textbf{{Data Vintage:}} \\texttt{{{rep['vintageId']}}} \\\\\n"  # type: ignore[index]
+            f"\\textbf{{Manifest Hash:}} \\texttt{{{rep['manifestHash']}}} \\\\\n"  # type: ignore[index]
+            "\\textit{Disclaimer: All figures marked DEMO are demonstration placeholders only.}\n\n"
+            "\\subsection*{Approved Model Pool (Governed AAM)}\n"
+            "\\begin{itemize}\n"
+            f"{latex_models}\n"
+            "\\end{itemize}\n\n"
+            "\\subsection*{BibTeX Citation}\n"
+            "\\begin{verbatim}\n"
+            f"@techreport{{sdgdep_{rep['id']},\n"  # type: ignore[index]
+            f"  title = {{{rep['titleEn']}}},\n"  # type: ignore[index]
+            f"  author = {{{rep['author']}}},\n"  # type: ignore[index]
+            f"  year = {{2026}},\n"
+            f"  note = {{Vintage: {rep['vintageId']}; Manifest: {rep['manifestHash']}}}\n"  # type: ignore[index]
+            "}\n"
+            "\\end{verbatim}\n"
+        )
+        return {"format": "latex", "filename": f"{rep['id']}.tex", "content": content}  # type: ignore[index]
+
+    md_content = (
+        f"# {rep['titleEn']}\n\n"  # type: ignore[index]
+        f"- **Report ID:** `{rep['id']}` | **Status:** `{rep['status']}`\n"  # type: ignore[index]
+        f"- **Author:** {rep['author']} | **Published:** {rep['publishedAt']}\n"  # type: ignore[index]
+        f"- **Data Vintage:** `{rep['vintageId']}`\n"  # type: ignore[index]
+        f"- **Reproducibility Manifest Hash:** `{rep['manifestHash']}`\n\n"  # type: ignore[index]
+        "> **Methodological Notice:** Values marked `DEMO` are demonstration placeholders; 6–12m horizons are exploratory.\n\n"
+        "## Approved Model Pool\n"
+        f"{models_lines}\n\n"
+        "## Multi-Horizon Summary (DEMO)\n"
+        "| Horizon | Median Rate (DEMO) | Warning Status | Threshold Maturity |\n"
+        "| :--- | :---: | :---: | :--- |\n"
+        f"{horizons_lines}\n"
+    )
+    return {"format": "markdown", "filename": f"{rep['id']}.md", "content": md_content}  # type: ignore[index]

@@ -1,12 +1,20 @@
-# SDG-DeP Frontend (Phase 1)
+# SDG-DeP Frontend (Phases 1–7)
 
-Phase 1 Research Intelligence Frontend for **SDG-DeP** (*Sudanese Pound Devaluation Predictor*).
+Bilingual (`AR RTL` / `EN LTR`) Research Intelligence Frontend for **SDG-DeP** (*Sudanese Pound Devaluation Predictor*).
 
-## Phase 1 Boundaries
-- Strictly frontend-only (`React + TypeScript Strict + Vite + Tailwind CSS + Recharts + Zustand + TanStack Query + i18next`).
-- All numeric figures, forecasts, and series are labeled `DEMO` and served from `src/services/mock/`.
-- Backend API integration (`src/services/api/client.ts`) is intentionally disconnected until Phase 2.
-- No fake authentication; role previewing (`Principal Researcher`, `Research Analyst`, `Read-only Viewer`) is for UX verification only.
+## Implemented Routes
+- `/dashboard` — Main Research Dashboard
+- `/data` — Data Intelligence Center (Sources, Vintages, Epistemic Ledger, CSV Ingestion)
+- `/data/quality` — Data Quality Dashboard & Vintage Diff Inspector
+- `/economics` — Economic Intelligence (Spreads, Volatility, Correlation, Events)
+- `/regimes` — Economic Regime Detection
+- `/aam` & `/aam/registry` — Governed AAM Control Center & Model Registry
+- `/predictions` — Multi-Horizon Forecasting, Scenario Sandbox, Backtest Replay & Threshold Registry
+- `/training` — Isolated Experimental Sandbox
+- `/approvals` — Human Approval Center (Principal Researcher Gate)
+- `/audit` — Immutable Audit & Reproducibility Verification
+- `/reports` — Research Reports & Markdown/LaTeX/JSON Manifest Export
+- `/settings` — RTL/LTR, Theme, JWT Session Sign-In & Supabase Project Alignment
 
 ## Development (Windows / Linux / Android Termux)
 ```bash

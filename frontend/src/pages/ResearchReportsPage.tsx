@@ -48,6 +48,11 @@ export function ResearchReportsPage() {
     setManifestPreview(JSON.stringify(bundle, null, 2));
   };
 
+  const handleExportFormatted = async (reportId: string, fmt: 'markdown' | 'latex') => {
+    const exported = await researchGateway.exportReport(reportId, fmt);
+    setManifestPreview(exported.content);
+  };
+
   const visibleReports =
     data?.filter((r) => (roleContext === 'viewer' ? r.status === 'PUBLISHED' : true)) ?? [];
 
@@ -110,7 +115,21 @@ export function ResearchReportsPage() {
                     className="inline-flex items-center gap-1 rounded border border-border-light px-2.5 py-1 font-medium text-ink-light hover:bg-subtle-light dark:border-border-dark dark:text-ink-dark dark:hover:bg-subtle-dark"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    <span>Inspect Manifest JSON</span>
+                    <span>Manifest JSON</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleExportFormatted(rep.id, 'markdown')}
+                    className="rounded border border-border-light px-2.5 py-1 font-medium hover:bg-subtle-light dark:border-border-dark dark:hover:bg-subtle-dark"
+                  >
+                    Markdown
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleExportFormatted(rep.id, 'latex')}
+                    className="rounded border border-border-light px-2.5 py-1 font-medium hover:bg-subtle-light dark:border-border-dark dark:hover:bg-subtle-dark"
+                  >
+                    LaTeX / BibTeX
                   </button>
                   {rep.status === 'DRAFT' && roleContext !== 'viewer' ? (
                     <button

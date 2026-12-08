@@ -315,4 +315,122 @@ export const researchGateway = {
   }> {
     return apiRequest('/data/ingest', { method: 'POST', body: payload });
   },
+
+  async getEconomicAnalytics(): Promise<{
+    latestSpreadPct: number;
+    avgSpreadPct: number;
+    parallelVolatilityPct: number;
+    officialParallelCorrelation: number;
+    periodMetrics: Array<{
+      date: string;
+      officialRate: number;
+      parallelRate: number;
+      spreadPct: number;
+      parallelMomentumPct: number;
+      epistemic: 'observed' | 'estimated' | 'derived' | 'revised';
+    }>;
+    confirmedEvents: Array<{
+      date: string;
+      eventNote: string;
+      spreadPct: number;
+      epistemic: 'observed' | 'estimated' | 'derived' | 'revised';
+    }>;
+  }> {
+    if (isApiMode()) {
+      return apiRequest('/economics/analytics');
+    }
+    return {
+      latestSpreadPct: 31.7,
+      avgSpreadPct: 26.2,
+      parallelVolatilityPct: 1.62,
+      officialParallelCorrelation: 0.994,
+      periodMetrics: [],
+      confirmedEvents: [],
+    };
+  },
+
+  async runSandboxScenario(payload: {
+    horizon: HorizonKey;
+    shockPct: number;
+    templateId?: string;
+  }): Promise<{
+    isolated: boolean;
+    horizon: string;
+    shockPct: number;
+    baselineMedian: number;
+    stressedMedian: number;
+    impactDeltaPct: number;
+  }> {
+    return apiRequest('/predictions/sandbox', { method: 'POST', body: payload });
+  },
+
+  async getBacktestReplay(horizon: HorizonKey): Promise<{
+    horizon: string;
+    mae: number;
+    rmse: number;
+    points: Array<{
+      date: string;
+      actualRate: number;
+      predictedRate: number;
+      error: number;
+      epistemic: string;
+    }>;
+  }> {
+    if (isApiMode()) {
+      return apiRequest(`/predictions/${horizon}/backtest`);
+    }
+    return { horizon, mae: 1.8, rmse: 2.1, points: [] };
+  },
+
+  async getWarningThresholds(): Promise<
+    Array<{
+      id: string;
+      horizon: string;
+      thresholdPct: number;
+      maturity: 'validated' | 'experimental';
+      demoHitRate: number;
+      demoFalseAlarmRate: number;
+      approvedBy: string | null;
+      notesEn: string;
+    }>
+  > {
+    if (isApiMode()) {
+      return apiRequest('/warnings/thresholds');
+    }
+    return [];
+  },
+
+  async proposeWarningThreshold(payload: {
+    horizon: HorizonKey;
+    thresholdPct: number;
+    notesEn: string;
+  }): Promise<{ thresholdId: string; maturity: string; approvalRequestId: string }> {
+    return apiRequest('/warnings/thresholds', { method: 'POST', body: payload });
+  },
+
+  async exportReport(
+    reportId: string,
+    format: 'markdown' | 'latex',
+  ): Promise<{ format: string; filename: string; content: string }> {
+    return apiRequest(`/reports/${reportId}/export?format=${format}`);
+  },
+
+  async getSupabaseStatus(): Promise<{
+    projectRef: string;
+    configured: boolean;
+    supabaseUrl: string;
+    databaseEngine: string;
+    alignedSchemas: string[];
+  }> {
+    if (isApiMode()) {
+      return apiRequest('/system/supabase-status');
+    }
+    return {
+      projectRef: 'ridgevvxlgtequajttjx',
+      configured: false,
+      supabaseUrl: 'https://ridgevvxlgtequajttjx.supabase.co',
+      databaseEngine: 'mock',
+      alignedSchemas: ['economy', 'ingestion', 'market', 'ml', 'platform', 'quality'],
+    };
+  },
 };

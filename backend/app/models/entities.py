@@ -228,3 +228,16 @@ class ResearchUserORM(Base):
     password_hash: Mapped[str] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[str] = mapped_column(String(48))
+
+
+class EarlyWarningThresholdORM(Base):
+    __tablename__ = "early_warning_thresholds"
+
+    id: Mapped[str] = mapped_column(String(48), primary_key=True)
+    horizon: Mapped[str] = mapped_column(String(16), index=True)
+    threshold_pct: Mapped[float] = mapped_column(Float)
+    maturity: Mapped[str] = mapped_column(String(24))  # validated | experimental
+    demo_hit_rate: Mapped[float] = mapped_column(Float)
+    demo_false_alarm_rate: Mapped[float] = mapped_column(Float)
+    approved_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    notes_en: Mapped[str] = mapped_column(Text)

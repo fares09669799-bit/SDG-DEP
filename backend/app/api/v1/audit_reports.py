@@ -13,6 +13,7 @@ from app.schemas.domain import (
 from app.services.report_service import (
     build_report_manifest_bundle,
     create_report_draft,
+    render_report_document,
     submit_report_for_publication,
 )
 
@@ -135,3 +136,14 @@ def submit_research_report(
 @router.get("/reports/{report_id}/manifest")
 def export_report_manifest(report_id: str, db: Session = Depends(get_db)):
     return build_report_manifest_bundle(db, report_id)
+
+
+@router.get("/reports/{report_id}/export")
+def export_formatted_report(
+    report_id: str,
+    format: str = "markdown",
+    db: Session = Depends(get_db),
+):
+    if format not in ("markdown", "latex"):
+        raise HTTPException(status_code=400, detail="Unsupported format. Use markdown or latex.")
+    return render_report_document(db, report_id, format)

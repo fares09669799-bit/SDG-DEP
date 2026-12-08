@@ -1,11 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from pydantic import BaseModel, Field
+
 from app.core.database import get_db
 from app.core.governance import RoleType, require_roles
 from app.models.entities import (
     AAMDecisionORM,
     AAMWeightORM,
+    DataSeriesPointORM,
     ForecastHorizonSummaryORM,
     ForecastSeriesPointORM,
 )
@@ -17,9 +20,46 @@ from app.schemas.domain import (
     ForecastSeriesPointDTO,
     HorizonKey,
 )
+from app.services.analytics_service import (
+    SCENARIO_TEMPLATES,
+    compute_backtest_replay,
+    run_sandbox_scenario,
+)
 from app.services.forecast_service import run_governed_forecast
 
 router = APIRouter(prefix="/predictions", tags=["Predictions & Early Warning"])
+
+
+class SandboxScenarioPayload(BaseModel):
+    horizon: HorizonKey = "30d"
+    shockPct: float = Field(default=15.0, ge=-50.0, le=100.0)
+    templateId: str | None = None
+
+
+@router.get("/sandbox/templates")
+def list_sandbox_templates():
+    return SCENARIO_TEMPLATES
+
+
+@router.post("/sandbox")
+def execute_sandbox_scenario(
+    payload: SandboxScenarioPayload,
+    db: Session = Depends(get_db),
+    _role: RoleType = Depends(require_roles("principal", "analyst")),
+):
+    series = db.query(DataSeriesPointORM).order_by(DataSeriesPointORM.date.asc()).all()
+    return run_sandbox_scenario(
+        series,
+        horizon=payload.horizon,
+        shock_pct=payload.shockPct,
+        template_id=payload.templateId,
+    )
+
+
+@router.get("/{horizon}/backtest")
+def get_horizon_backtest_replay(horizon: HorizonKey, db: Session = Depends(get_db)):
+    series = db.query(DataSeriesPointORM).order_by(DataSeriesPointORM.date.asc()).all()
+    return compute_backtest_replay(series, horizon)
 
 
 @router.post("/run")

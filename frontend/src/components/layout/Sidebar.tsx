@@ -47,7 +47,10 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     groupKey: 'nav.groups.economics',
-    items: [{ to: '/regimes', labelKey: 'nav.items.regimes', icon: Activity }],
+    items: [
+      { to: '/economics', labelKey: 'nav.items.economics', icon: Activity },
+      { to: '/regimes', labelKey: 'nav.items.regimes', icon: SlidersHorizontal },
+    ],
   },
   {
     groupKey: 'nav.groups.modeling',

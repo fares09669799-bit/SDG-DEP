@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/common/PageHeader';
@@ -29,6 +29,11 @@ export function SettingsPage() {
   const [email, setEmail] = useState('principal@sdg-dep.local');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
+
+  const { data: supabaseStatus } = useQuery({
+    queryKey: ['supabase-status', dataSourceMode],
+    queryFn: () => researchGateway.getSupabaseStatus(),
+  });
 
   const loginMutation = useMutation({
     mutationFn: () => researchGateway.loginResearcher({ email, password }),
@@ -266,6 +271,39 @@ export function SettingsPage() {
               </button>
             </div>
           )}
+        </Panel>
+
+        <Panel
+          className="md:col-span-2"
+          title="Supabase Multi-Schema Project Alignment (Phase 6)"
+          provenance="docs/supabase-schema-alignment.md — No private keys exposed"
+          action={
+            <StatusBadge
+              label={supabaseStatus?.configured ? 'Supabase Env Configured' : 'Local SQLite Active'}
+              tone={supabaseStatus?.configured ? 'success' : 'info'}
+            />
+          }
+        >
+          {supabaseStatus ? (
+            <div className="grid gap-3 text-xs sm:grid-cols-3">
+              <div>
+                <div className="text-muted-light dark:text-muted-dark">Project Ref</div>
+                <div className="font-mono font-semibold">{supabaseStatus.projectRef}</div>
+              </div>
+              <div>
+                <div className="text-muted-light dark:text-muted-dark">Active Engine</div>
+                <div className="font-mono font-semibold uppercase">
+                  {supabaseStatus.databaseEngine}
+                </div>
+              </div>
+              <div>
+                <div className="text-muted-light dark:text-muted-dark">Aligned Schemas</div>
+                <div className="font-mono text-[11px]">
+                  {supabaseStatus.alignedSchemas.join(', ')}
+                </div>
+              </div>
+            </div>
+          ) : null}
         </Panel>
       </div>
     </div>

@@ -52,6 +52,7 @@ export const en = {
       dashboard: 'Research Dashboard',
       dataCenter: 'Data Intelligence Center',
       dataQuality: 'Data Quality',
+      economics: 'Economic Intelligence',
       regimes: 'Regime Detection',
       aam: 'AAM Control Center',
       registry: 'Model Registry',

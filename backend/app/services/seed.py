@@ -13,6 +13,7 @@ from app.models.entities import (
     DataSeriesPointORM,
     DataSourceORM,
     DatasetVersionORM,
+    EarlyWarningThresholdORM,
     ExperimentRunORM,
     ForecastHorizonSummaryORM,
     ForecastSeriesPointORM,
@@ -58,6 +59,53 @@ def seed_demo_data(db: Session) -> None:
                     password_hash=hash_password(dev_pass),
                     is_active=True,
                     created_at="2026-12-08 00:00:00 UTC",
+                ),
+            ]
+        )
+        db.commit()
+
+    if db.query(EarlyWarningThresholdORM).count() == 0:
+        db.add_all(
+            [
+                EarlyWarningThresholdORM(
+                    id="EW-THRESH-7D-v1",
+                    horizon="7d",
+                    threshold_pct=3.0,
+                    maturity="validated",
+                    demo_hit_rate=0.84,
+                    demo_false_alarm_rate=0.09,
+                    approved_by="Principal Researcher",
+                    notes_en="Short-term momentum shock threshold (DEMO validated).",
+                ),
+                EarlyWarningThresholdORM(
+                    id="EW-THRESH-30D-v1",
+                    horizon="30d",
+                    threshold_pct=7.5,
+                    maturity="validated",
+                    demo_hit_rate=0.81,
+                    demo_false_alarm_rate=0.12,
+                    approved_by="Principal Researcher",
+                    notes_en="Monthly liquidity & parallel spread threshold (DEMO validated).",
+                ),
+                EarlyWarningThresholdORM(
+                    id="EW-THRESH-90D-v2",
+                    horizon="90d",
+                    threshold_pct=15.0,
+                    maturity="experimental",
+                    demo_hit_rate=0.76,
+                    demo_false_alarm_rate=0.19,
+                    approved_by=None,
+                    notes_en="Experimental 90d threshold awaiting shock-regime validation.",
+                ),
+                EarlyWarningThresholdORM(
+                    id="EW-THRESH-6M-EXP",
+                    horizon="6-12m",
+                    threshold_pct=25.0,
+                    maturity="experimental",
+                    demo_hit_rate=0.69,
+                    demo_false_alarm_rate=0.24,
+                    approved_by=None,
+                    notes_en="Exploratory structural threshold — research only.",
                 ),
             ]
         )
