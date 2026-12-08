@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.governance import RoleType, record_audit_event, require_roles, utc_now_str
-from app.models.entities import ApprovalRequestORM, ExperimentRunORM
+from app.models.entities import ApprovalRequestORM, DataSeriesPointORM, ExperimentRunORM
 from app.schemas.domain import ApprovalRequestItemDTO, ExperimentCreatePayload, ExperimentRunDTO
+from app.services.modeling_engine import run_rolling_backtest
 
 router = APIRouter(prefix="/experiments", tags=["Training & Experiments (Isolated Sandbox)"])
 
@@ -41,6 +42,9 @@ def create_experiment(
     db: Session = Depends(get_db),
     role: RoleType = Depends(require_roles("principal", "analyst")),
 ):
+    series = db.query(DataSeriesPointORM).order_by(DataSeriesPointORM.date.asc()).all()
+    backtest = run_rolling_backtest(series, payload.family, payload.targetHorizon)
+
     exp = ExperimentRunORM(
         id=f"EXP-DEMO-{uuid4().hex[:5].upper()}",
         name=payload.name,
@@ -48,7 +52,7 @@ def create_experiment(
         target_horizon=payload.targetHorizon,
         vintage_id=payload.vintageId,
         status="COMPLETED",
-        demo_error_metric=1.85,
+        demo_error_metric=backtest["rmse"],
         submitted_for_approval=False,
         author="Principal Researcher" if role == "principal" else "Research Analyst",
         created_at=utc_now_str(),
@@ -58,10 +62,10 @@ def create_experiment(
         db,
         actor=exp.author,
         actor_role=role,
-        action_type="EXPERIMENT_CREATED_SANDBOX",
+        action_type="EXPERIMENT_BACKTEST_SANDBOX",
         target_artifact=f"{exp.id} ({exp.name})",
         vintage_id=exp.vintage_id,
-        payload={"horizon": exp.target_horizon, "isolated": True},
+        payload={"horizon": exp.target_horizon, "isolated": True, **backtest},
     )
     db.commit()
     db.refresh(exp)

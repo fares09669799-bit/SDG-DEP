@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FlaskConical } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '../components/common/EmptyState';
 import { PageHeader } from '../components/common/PageHeader';
@@ -7,6 +8,7 @@ import { Panel } from '../components/common/Panel';
 import { StatusBadge } from '../components/common/StatusBadge';
 import { researchGateway } from '../services/researchGateway';
 import { usePlatformStore } from '../stores/usePlatformStore';
+import type { HorizonKey } from '../types/domain';
 
 export function TrainingExperimentsPage() {
   const { t } = useTranslation();
@@ -14,10 +16,22 @@ export function TrainingExperimentsPage() {
   const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
   const queryClient = useQueryClient();
 
+  const [expName, setExpName] = useState('Hybrid-Spread-Backtest-v2');
+  const [family, setFamily] = useState<'Econometric' | 'Machine Learning' | 'Deep Hybrid'>('Deep Hybrid');
+  const [horizon, setHorizon] = useState<HorizonKey>('30d');
+
   const { data } = useQuery({
     queryKey: ['experiments', dataSourceMode, roleContext],
     queryFn: () => researchGateway.getExperiments(),
     enabled: roleContext !== 'viewer',
+  });
+
+  const createMutation = useMutation({
+    mutationFn: () => researchGateway.createExperiment({ name: expName, family, targetHorizon: horizon }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['experiments'] });
+      void queryClient.invalidateQueries({ queryKey: ['audit-events'] });
+    },
   });
 
   const submitMutation = useMutation({
@@ -47,6 +61,59 @@ export function TrainingExperimentsPage() {
         <span>{t('training.isolatedBanner')}</span>
       </div>
 
+      {/* Phase 3 Rolling Backtest Experiment Launcher */}
+      <Panel
+        title="Run Isolated Rolling Backtest Experiment (Sandbox)"
+        provenance="Computes out-of-sample DEMO RMSE without affecting AAM or Production Registry"
+      >
+        <div className="flex flex-wrap items-end gap-3 text-xs">
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-light dark:text-muted-dark">Experiment Name</span>
+            <input
+              type="text"
+              value={expName}
+              onChange={(e) => setExpName(e.target.value)}
+              className="w-56 rounded border border-border-light bg-canvas-light px-2.5 py-1.5 dark:border-border-dark dark:bg-canvas-dark"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-light dark:text-muted-dark">Family</span>
+            <select
+              value={family}
+              onChange={(e) =>
+                setFamily(e.target.value as 'Econometric' | 'Machine Learning' | 'Deep Hybrid')
+              }
+              className="rounded border border-border-light bg-canvas-light px-2.5 py-1.5 dark:border-border-dark dark:bg-canvas-dark"
+            >
+              <option value="Econometric">Econometric</option>
+              <option value="Machine Learning">Machine Learning</option>
+              <option value="Deep Hybrid">Deep Hybrid</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-muted-light dark:text-muted-dark">Target Horizon</span>
+            <select
+              value={horizon}
+              onChange={(e) => setHorizon(e.target.value as HorizonKey)}
+              className="rounded border border-border-light bg-canvas-light px-2.5 py-1.5 dark:border-border-dark dark:bg-canvas-dark"
+            >
+              <option value="7d">7d</option>
+              <option value="30d">30d</option>
+              <option value="90d">90d</option>
+              <option value="6-12m">6-12m (Exploratory)</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={createMutation.isPending || expName.trim().length < 3 || dataSourceMode !== 'api'}
+            onClick={() => createMutation.mutate()}
+            className="rounded bg-brand px-3 py-1.5 font-medium text-white hover:bg-brand-light disabled:opacity-50 dark:bg-brand-dark dark:text-canvas-dark"
+          >
+            {createMutation.isPending ? 'Running Backtest...' : 'Run Backtest (FastAPI)'}
+          </button>
+        </div>
+      </Panel>
+
       <Panel
         title="Experiment Runs Registry (DEMO)"
         provenance="Isolated Sandbox · Promotion requires Approval Center (/approvals)"
@@ -59,7 +126,7 @@ export function TrainingExperimentsPage() {
                 <th className="py-2 text-start font-medium">Experiment Name</th>
                 <th className="py-2 text-start font-medium">Family</th>
                 <th className="py-2 text-start font-medium">Horizon</th>
-                <th className="py-2 text-start font-medium">DEMO Error</th>
+                <th className="py-2 text-start font-medium">DEMO RMSE</th>
                 <th className="py-2 text-start font-medium">Status</th>
                 <th className="py-2 text-start font-medium">Submitted</th>
               </tr>

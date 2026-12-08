@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.governance import RoleType, require_roles
 from app.models.entities import (
     AAMDecisionORM,
     AAMWeightORM,
@@ -12,11 +13,28 @@ from app.schemas.domain import (
     AAMDecisionRecordDTO,
     AAMWeightEntryDTO,
     ForecastHorizonSummaryDTO,
+    ForecastRunPayload,
     ForecastSeriesPointDTO,
     HorizonKey,
 )
+from app.services.forecast_service import run_governed_forecast
 
 router = APIRouter(prefix="/predictions", tags=["Predictions & Early Warning"])
+
+
+@router.post("/run")
+def execute_forecast_run(
+    payload: ForecastRunPayload,
+    db: Session = Depends(get_db),
+    role: RoleType = Depends(require_roles("principal", "analyst")),
+):
+    return run_governed_forecast(
+        db,
+        horizon=payload.horizon,
+        vintage_id=payload.vintageId,
+        actor_role=role,
+        override_shock_pct=payload.overrideShockPct,
+    )
 
 
 @router.get("/{horizon}")

@@ -50,12 +50,36 @@ export interface PredictionBundleResponse {
   latestDecision?: AAMDecisionRecord;
 }
 
+export interface VintageDiffResponse {
+  vintageA: string;
+  vintageB: string;
+  observedDeltaPct: number;
+  estimatedDeltaPct: number;
+  revisedCountDelta: number;
+  readinessA: string;
+  readinessB: string;
+  recordChanges: Array<{
+    date: string;
+    changeType: string;
+    parallelA: number | null;
+    parallelB: number | null;
+  }>;
+}
+
+export interface ReadinessGateResponse {
+  overallStatus: 'pass' | 'warning' | 'blocked';
+  criticalBlockedCount: number;
+  warningCount: number;
+  nonCriticalBlockedCount: number;
+  canRunForecast: boolean;
+}
+
 function isApiMode(): boolean {
   return usePlatformStore.getState().dataSourceMode === 'api';
 }
 
 /**
- * Clean Phase 2 gateway routing between local mock mode and FastAPI backend.
+ * Clean Phase 3 gateway routing between local mock mode and FastAPI backend.
  */
 export const researchGateway = {
   async getDashboardOverview(): Promise<DashboardOverviewResponse> {
@@ -77,6 +101,36 @@ export const researchGateway = {
       return apiRequest<DataQualityMetric[]>('/data/quality');
     }
     return mockResearchService.getDataQualityMetrics();
+  },
+
+  async getReadinessGate(): Promise<ReadinessGateResponse> {
+    if (isApiMode()) {
+      return apiRequest<ReadinessGateResponse>('/data/readiness');
+    }
+    return {
+      overallStatus: 'warning',
+      criticalBlockedCount: 0,
+      warningCount: 1,
+      nonCriticalBlockedCount: 1,
+      canRunForecast: true,
+    };
+  },
+
+  async getVintageDiff(vintageA: string, vintageB: string): Promise<VintageDiffResponse> {
+    if (isApiMode()) {
+      const qs = new URLSearchParams({ vintageA, vintageB }).toString();
+      return apiRequest<VintageDiffResponse>(`/data/vintages/diff?${qs}`);
+    }
+    return {
+      vintageA,
+      vintageB,
+      observedDeltaPct: 3.5,
+      estimatedDeltaPct: -3.3,
+      revisedCountDelta: 2,
+      readinessA: 'warning',
+      readinessB: 'pass',
+      recordChanges: [],
+    };
   },
 
   async getAAMBundle(): Promise<AAMBundleResponse> {
@@ -105,12 +159,6 @@ export const researchGateway = {
       disagreementIndex: payload.simulateHighDisagreement ? 0.74 : 0.19,
       disagreementLevel: payload.simulateHighDisagreement ? 'high' : 'low',
       fallbackTriggered: payload.simulateHighDisagreement,
-      fallbackReasonAr: payload.simulateHighDisagreement
-        ? 'تم تفعيل وضع التحوط في المعاينة المحلية (DEMO).'
-        : undefined,
-      fallbackReasonEn: payload.simulateHighDisagreement
-        ? 'Safe fallback simulated in local preview (DEMO).'
-        : undefined,
       manifestHash: 'sha256:local-mock-preview',
     };
   },
@@ -129,11 +177,29 @@ export const researchGateway = {
     return mockResearchService.getPredictionBundle(horizon);
   },
 
+  async runForecast(payload: {
+    horizon: HorizonKey;
+    vintageId: string;
+    overrideShockPct: number;
+  }): Promise<{ runId: string; warningStatus: string; manifestHash: string }> {
+    return apiRequest<{ runId: string; warningStatus: string; manifestHash: string }>(
+      '/predictions/run',
+      { method: 'POST', body: payload },
+    );
+  },
+
   async getRegimesTimeline(): Promise<RegimeTimelinePoint[]> {
     if (isApiMode()) {
       return apiRequest<RegimeTimelinePoint[]>('/regimes/timeline');
     }
     return mockResearchService.getRegimesTimeline();
+  },
+
+  async recomputeRegime(): Promise<{ dominantRegime: string; pressureProb: number; shockProb: number }> {
+    return apiRequest<{ dominantRegime: string; pressureProb: number; shockProb: number }>(
+      '/regimes/recompute',
+      { method: 'POST' },
+    );
   },
 
   async getExperiments(): Promise<ExperimentRun[]> {
@@ -169,12 +235,9 @@ export const researchGateway = {
   },
 
   async submitExperimentForApproval(expId: string): Promise<ApprovalRequestItem> {
-    if (isApiMode()) {
-      return apiRequest<ApprovalRequestItem>(`/experiments/${expId}/submit`, {
-        method: 'POST',
-      });
-    }
-    throw new Error('Switch to FastAPI Backend Mode in Settings to persist approval submissions.');
+    return apiRequest<ApprovalRequestItem>(`/experiments/${expId}/submit`, {
+      method: 'POST',
+    });
   },
 
   async getApprovals(): Promise<ApprovalRequestItem[]> {
@@ -206,5 +269,27 @@ export const researchGateway = {
       return apiRequest<ResearchReportItem[]>('/reports');
     }
     return mockResearchService.getResearchReports();
+  },
+
+  async createReportDraft(payload: {
+    titleAr: string;
+    titleEn: string;
+    type: 'periodic' | 'early_warning' | 'regime_brief';
+    vintageId: string;
+  }): Promise<ResearchReportItem> {
+    return apiRequest<ResearchReportItem>('/reports', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  async submitReport(reportId: string): Promise<ApprovalRequestItem> {
+    return apiRequest<ApprovalRequestItem>(`/reports/${reportId}/submit`, {
+      method: 'POST',
+    });
+  },
+
+  async getReportManifest(reportId: string): Promise<Record<string, unknown>> {
+    return apiRequest<Record<string, unknown>>(`/reports/${reportId}/manifest`);
   },
 };

@@ -224,3 +224,21 @@ class ConfirmedEventCreatePayload(BaseModel):
     epistemic: EpistemicClass = "observed"
     vintageId: str = "VINTAGE-DEMO-2026-12-08"
     eventNote: str = Field(..., min_length=3, max_length=500)
+
+
+class VintageCreatePayload(BaseModel):
+    notesAr: str = Field(..., min_length=3, max_length=400)
+    notesEn: str = Field(..., min_length=3, max_length=400)
+
+
+class ForecastRunPayload(BaseModel):
+    horizon: HorizonKey = "30d"
+    vintageId: str = "VINTAGE-DEMO-2026-12-08"
+    overrideShockPct: float = Field(default=0.0, ge=-50.0, le=100.0)
+
+
+class ReportCreatePayload(BaseModel):
+    titleAr: str = Field(..., min_length=3, max_length=240)
+    titleEn: str = Field(..., min_length=3, max_length=240)
+    type: Literal["periodic", "early_warning", "regime_brief"] = "periodic"
+    vintageId: str = "VINTAGE-DEMO-2026-12-08"

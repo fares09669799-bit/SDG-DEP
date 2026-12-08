@@ -4,8 +4,9 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.governance import RoleType, compute_manifest_hash, record_audit_event, utc_now_str
-from app.models.entities import AAMDecisionORM, AAMWeightORM, ModelRegistryORM
+from app.models.entities import AAMDecisionORM, AAMWeightORM, DataSeriesPointORM, ModelRegistryORM
 from app.schemas.domain import AAMRecomputePayload
+from app.services.modeling_engine import classify_regime_state, compute_bounded_aam_weights
 
 
 def recompute_governed_aam(
@@ -28,6 +29,10 @@ def recompute_governed_aam(
 
     weight_rows = db.query(AAMWeightORM).all()
     weight_map = {w.model_id: w for w in weight_rows}
+
+    series = db.query(DataSeriesPointORM).order_by(DataSeriesPointORM.date.asc()).all()
+    regime_info = classify_regime_state(series)
+    dominant_regime = str(regime_info["dominantRegime"])
 
     if payload.requestedWeights:
         for req_model_id in payload.requestedWeights:
@@ -63,10 +68,23 @@ def recompute_governed_aam(
                     ),
                 )
             row.weight = round(new_weight, 4)
+        computed_disagreement = 0.19
+    else:
+        model_inputs = [
+            (m.id, m.demo_backtest_rmse, weight_map[m.id].min_bound, weight_map[m.id].max_bound)
+            for m in approved_models
+            if m.id in weight_map
+        ]
+        adaptive_weights, computed_disagreement = compute_bounded_aam_weights(
+            model_inputs, dominant_regime
+        )
+        for mid, val in adaptive_weights.items():
+            if mid in weight_map:
+                weight_map[mid].weight = val
 
     fallback_triggered = len(approved_models) < 2 or payload.simulateHighDisagreement
-    disagreement_index = 0.74 if payload.simulateHighDisagreement else 0.19
-    disagreement_level = "high" if disagreement_index >= 0.65 else "low"
+    disagreement_index = 0.74 if payload.simulateHighDisagreement else computed_disagreement
+    disagreement_level = "high" if disagreement_index >= 0.65 else ("moderate" if disagreement_index >= 0.35 else "low")
 
     run_id = f"AAM-RUN-DEMO-{uuid4().hex[:6].upper()}"
     timestamp = utc_now_str()

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,12 +20,29 @@ const HORIZONS: { key: HorizonKey; label: string }[] = [
 
 export function PredictionCenterPage() {
   const { t } = useTranslation();
-  const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
+  const { dataSourceMode, roleContext, activeVintage } = usePlatformStore();
+  const queryClient = useQueryClient();
   const [selectedHorizon, setSelectedHorizon] = useState<HorizonKey>('30d');
+  const [shockPct, setShockPct] = useState<number>(0);
 
   const { data } = useQuery({
     queryKey: ['predictions', selectedHorizon, dataSourceMode],
     queryFn: () => researchGateway.getPredictionBundle(selectedHorizon),
+  });
+
+  const runMutation = useMutation({
+    mutationFn: () =>
+      researchGateway.runForecast({
+        horizon: selectedHorizon,
+        vintageId: activeVintage,
+        overrideShockPct: shockPct,
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['predictions'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
+      void queryClient.invalidateQueries({ queryKey: ['aam-bundle'] });
+      void queryClient.invalidateQueries({ queryKey: ['audit-events'] });
+    },
   });
 
   const activeSummary = data?.summaries.find((s) => s.horizon === selectedHorizon);
@@ -36,7 +53,7 @@ export function PredictionCenterPage() {
         title={t('predictions.title')}
         subtitle={t('predictions.subtitle')}
         actions={
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {HORIZONS.map((h) => (
               <button
                 key={h.key}
@@ -55,6 +72,39 @@ export function PredictionCenterPage() {
         }
       />
 
+      {roleContext !== 'viewer' && dataSourceMode === 'api' ? (
+        <Panel
+          title="Governed Forecast Run & Scenario Stress Control (DEMO)"
+          provenance="Enforces Data Quality Gate + Approved Models Only + Audit Manifest"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 text-xs">
+            <label className="flex items-center gap-2">
+              <span className="text-muted-light dark:text-muted-dark">
+                Scenario Stress Override (%):
+              </span>
+              <input
+                type="number"
+                min={-25}
+                max={50}
+                value={shockPct}
+                onChange={(e) => setShockPct(Number(e.target.value) || 0)}
+                className="w-20 rounded border border-border-light bg-canvas-light px-2 py-1 font-mono dark:border-border-dark dark:bg-canvas-dark"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={runMutation.isPending}
+              onClick={() => runMutation.mutate()}
+              className="rounded bg-brand px-3 py-1.5 font-medium text-white hover:bg-brand-light disabled:opacity-50 dark:bg-brand-dark dark:text-canvas-dark"
+            >
+              {runMutation.isPending
+                ? 'Computing Forecast...'
+                : `Run Governed Forecast (${selectedHorizon})`}
+            </button>
+          </div>
+        </Panel>
+      ) : null}
+
       {selectedHorizon === '6-12m' ? (
         <div className="experimental-hatch flex items-start gap-2 rounded-md border border-orange-500/50 p-3 text-xs text-orange-950 dark:text-orange-200">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -64,7 +114,7 @@ export function PredictionCenterPage() {
 
       <Panel
         title={t('predictions.forecastChartTitle')}
-        provenance="No actual forecasts generated in Phase 1 — DEMO interval placeholders only"
+        provenance="DEMO interval placeholders only — governed by approved model ensemble"
       >
         {data ? (
           <ForecastFanChart data={data.series} isExploratory={selectedHorizon === '6-12m'} />

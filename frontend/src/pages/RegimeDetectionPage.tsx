@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { RegimeTimelineChart } from '../components/charts/RegimeTimelineChart';
 import { PageHeader } from '../components/common/PageHeader';
@@ -11,15 +11,40 @@ export function RegimeDetectionPage() {
   const { t } = useTranslation();
   const locale = usePlatformStore((s) => s.locale);
   const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
+  const roleContext = usePlatformStore((s) => s.roleContext);
+  const queryClient = useQueryClient();
 
   const { data } = useQuery({
     queryKey: ['regimes-timeline', dataSourceMode],
     queryFn: () => researchGateway.getRegimesTimeline(),
   });
 
+  const recomputeMutation = useMutation({
+    mutationFn: () => researchGateway.recomputeRegime(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['regimes-timeline'] });
+      void queryClient.invalidateQueries({ queryKey: ['audit-events'] });
+    },
+  });
+
   return (
     <div className="space-y-6">
-      <PageHeader title={t('regimes.title')} subtitle={t('regimes.subtitle')} />
+      <PageHeader
+        title={t('regimes.title')}
+        subtitle={t('regimes.subtitle')}
+        actions={
+          roleContext !== 'viewer' && dataSourceMode === 'api' ? (
+            <button
+              type="button"
+              disabled={recomputeMutation.isPending}
+              onClick={() => recomputeMutation.mutate()}
+              className="rounded bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-light disabled:opacity-50 dark:bg-brand-dark dark:text-canvas-dark"
+            >
+              {recomputeMutation.isPending ? 'Estimating...' : 'Recompute Regime State'}
+            </button>
+          ) : null
+        }
+      />
 
       <Panel
         title={t('regimes.timelineTitle')}

@@ -2,9 +2,19 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.governance import RoleType, get_role_context
+from app.core.governance import RoleType, get_role_context, require_roles
 from app.models.entities import AuditEventORM, ResearchReportORM
-from app.schemas.domain import AuditEventItemDTO, ResearchReportItemDTO
+from app.schemas.domain import (
+    ApprovalRequestItemDTO,
+    AuditEventItemDTO,
+    ReportCreatePayload,
+    ResearchReportItemDTO,
+)
+from app.services.report_service import (
+    build_report_manifest_bundle,
+    create_report_draft,
+    submit_report_for_publication,
+)
 
 router = APIRouter(tags=["Audit & Research Reports"])
 
@@ -70,3 +80,58 @@ def list_research_reports(
         )
         for r in rows
     ]
+
+
+@router.post("/reports", response_model=ResearchReportItemDTO, status_code=status.HTTP_201_CREATED)
+def create_research_report_draft(
+    payload: ReportCreatePayload,
+    db: Session = Depends(get_db),
+    role: RoleType = Depends(require_roles("principal", "analyst")),
+):
+    rep = create_report_draft(
+        db,
+        title_ar=payload.titleAr,
+        title_en=payload.titleEn,
+        report_type=payload.type,
+        vintage_id=payload.vintageId,
+        actor_role=role,
+    )
+    return ResearchReportItemDTO(
+        id=rep.id,
+        titleAr=rep.title_ar,
+        titleEn=rep.title_en,
+        type=rep.type,  # type: ignore[arg-type]
+        status=rep.status,  # type: ignore[arg-type]
+        author=rep.author,
+        approvedBy=rep.approved_by,
+        publishedAt=rep.published_at,
+        vintageId=rep.vintage_id,
+        manifestHash=rep.manifest_hash,
+    )
+
+
+@router.post("/reports/{report_id}/submit", response_model=ApprovalRequestItemDTO)
+def submit_research_report(
+    report_id: str,
+    db: Session = Depends(get_db),
+    role: RoleType = Depends(require_roles("principal", "analyst")),
+):
+    req = submit_report_for_publication(db, report_id=report_id, actor_role=role)
+    return ApprovalRequestItemDTO(
+        id=req.id,
+        type=req.type,  # type: ignore[arg-type]
+        titleAr=req.title_ar,
+        titleEn=req.title_en,
+        targetRef=req.target_ref,
+        submittedBy=req.submitted_by,
+        submittedAt=req.submitted_at,
+        status=req.status,  # type: ignore[arg-type]
+        checklistCompleted=req.checklist_completed,
+        summaryAr=req.summary_ar,
+        summaryEn=req.summary_en,
+    )
+
+
+@router.get("/reports/{report_id}/manifest")
+def export_report_manifest(report_id: str, db: Session = Depends(get_db)):
+    return build_report_manifest_bundle(db, report_id)

@@ -17,6 +17,12 @@ from app.schemas.domain import (
     DataSeriesPointDTO,
     DataSourceItemDTO,
     DatasetVersionItemDTO,
+    VintageCreatePayload,
+)
+from app.services.vintage_service import (
+    compute_vintage_diff,
+    create_vintage_snapshot,
+    evaluate_readiness_gate,
 )
 
 router = APIRouter(prefix="/data", tags=["Data Intelligence & Quality"])
@@ -128,4 +134,39 @@ def add_confirmed_event_observation(
         epistemic=row.epistemic,  # type: ignore[arg-type]
         vintageId=row.vintage_id,
         eventNote=row.event_note,
+    )
+
+
+@router.get("/readiness")
+def get_readiness_gate(db: Session = Depends(get_db)):
+    return evaluate_readiness_gate(db)
+
+
+@router.get("/vintages/diff")
+def diff_vintages(vintageA: str, vintageB: str, db: Session = Depends(get_db)):
+    return compute_vintage_diff(db, vintageA, vintageB)
+
+
+@router.post("/vintages", response_model=DatasetVersionItemDTO, status_code=status.HTTP_201_CREATED)
+def seal_new_vintage(
+    payload: VintageCreatePayload,
+    db: Session = Depends(get_db),
+    role: RoleType = Depends(require_roles("principal", "analyst")),
+):
+    snap = create_vintage_snapshot(
+        db,
+        notes_ar=payload.notesAr,
+        notes_en=payload.notesEn,
+        actor_role=role,
+    )
+    return DatasetVersionItemDTO(
+        vintageId=snap.vintage_id,
+        createdAt=snap.created_at,
+        observedPct=snap.observed_pct,
+        estimatedPct=snap.estimated_pct,
+        derivedPct=snap.derived_pct,
+        revisedRecords=snap.revised_records,
+        readinessStatus=snap.readiness_status,  # type: ignore[arg-type]
+        notesAr=snap.notes_ar,
+        notesEn=snap.notes_en,
     )
