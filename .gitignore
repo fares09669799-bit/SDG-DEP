@@ -1,0 +1,82 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+secrets/
+
+# Node.js / React / Vite / Frontend
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+*.tsbuildinfo
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Python (Future Backend & Research Pipelines)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Termux / Mobile & OS Artifacts
+.termux/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE & Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Model Artifacts & Checkpoints (Never commit binary weights)
+*.pkl
+*.joblib
+*.onnx
+*.pt
+*.pth
+*.h5
+*.hdf5
+*.safetensors
+*.ckpt
+models/artifacts/
+checkpoints/
+
+# Datasets & Temporary Research Outputs
+*.csv
+*.parquet
+*.feather
+*.xlsx
+*.xls
+*.sqlite
+*.db
+data/raw/
+data/processed/
+data/temp/
+tmp/
+temp/
+*.log
