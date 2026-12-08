@@ -4,16 +4,18 @@ import { Link } from 'react-router-dom';
 import { PageHeader } from '../components/common/PageHeader';
 import { Panel } from '../components/common/Panel';
 import { StatusBadge } from '../components/common/StatusBadge';
-import { mockResearchService } from '../services/mock/researchService';
+import { researchGateway } from '../services/researchGateway';
 import { usePlatformStore } from '../stores/usePlatformStore';
 
 export function ModelRegistryPage() {
   const { t } = useTranslation();
   const locale = usePlatformStore((s) => s.locale);
+  const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
+  const roleContext = usePlatformStore((s) => s.roleContext);
 
   const { data } = useQuery({
-    queryKey: ['model-registry'],
-    queryFn: () => mockResearchService.getModelRegistry(),
+    queryKey: ['model-registry', dataSourceMode, roleContext],
+    queryFn: () => researchGateway.getModelRegistry(),
   });
 
   return (

@@ -3,14 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/common/PageHeader';
 import { Panel } from '../components/common/Panel';
 import { StatusBadge } from '../components/common/StatusBadge';
-import { mockResearchService } from '../services/mock/researchService';
+import { researchGateway } from '../services/researchGateway';
+import { usePlatformStore } from '../stores/usePlatformStore';
 
 export function AuditCenterPage() {
   const { t } = useTranslation();
+  const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
 
   const { data } = useQuery({
-    queryKey: ['audit-events'],
-    queryFn: () => mockResearchService.getAuditEvents(),
+    queryKey: ['audit-events', dataSourceMode],
+    queryFn: () => researchGateway.getAuditEvents(),
   });
 
   return (

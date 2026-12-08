@@ -1,11 +1,15 @@
 import { create } from 'zustand';
 import type { Locale, ThemeMode, UserRoleContext } from '../types/domain';
 
+export type DataSourceMode = 'mock' | 'api';
+
 interface PlatformState {
   locale: Locale;
   theme: ThemeMode;
   roleContext: UserRoleContext;
   activeVintage: string;
+  dataSourceMode: DataSourceMode;
+  backendReachable: boolean;
   sidebarCollapsed: boolean;
   mobileDrawerOpen: boolean;
   setLocale: (locale: Locale) => void;
@@ -14,6 +18,8 @@ interface PlatformState {
   toggleTheme: () => void;
   setRoleContext: (role: UserRoleContext) => void;
   setActiveVintage: (vintage: string) => void;
+  setDataSourceMode: (mode: DataSourceMode) => void;
+  setBackendReachable: (reachable: boolean) => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
   setMobileDrawerOpen: (open: boolean) => void;
 }
@@ -30,6 +36,9 @@ function applyDocumentPreferences(locale: Locale, theme: ThemeMode): void {
   }
 }
 
+const initialMode: DataSourceMode =
+  import.meta.env.VITE_DATA_SOURCE_MODE === 'api' ? 'api' : 'mock';
+
 export const usePlatformStore = create<PlatformState>((set, get) => {
   applyDocumentPreferences('ar', 'light');
 
@@ -38,6 +47,8 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
     theme: 'light',
     roleContext: 'principal',
     activeVintage: 'VINTAGE-DEMO-2026-12-08',
+    dataSourceMode: initialMode,
+    backendReachable: false,
     sidebarCollapsed: false,
     mobileDrawerOpen: false,
 
@@ -65,6 +76,8 @@ export const usePlatformStore = create<PlatformState>((set, get) => {
 
     setRoleContext: (roleContext) => set({ roleContext }),
     setActiveVintage: (activeVintage) => set({ activeVintage }),
+    setDataSourceMode: (dataSourceMode) => set({ dataSourceMode }),
+    setBackendReachable: (backendReachable) => set({ backendReachable }),
     setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
     setMobileDrawerOpen: (mobileDrawerOpen) => set({ mobileDrawerOpen }),
   };

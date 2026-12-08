@@ -5,18 +5,19 @@ import { EpistemicBadge } from '../components/common/EpistemicBadge';
 import { PageHeader } from '../components/common/PageHeader';
 import { Panel } from '../components/common/Panel';
 import { StatusBadge } from '../components/common/StatusBadge';
-import { mockResearchService } from '../services/mock/researchService';
+import { researchGateway } from '../services/researchGateway';
 import { usePlatformStore } from '../stores/usePlatformStore';
 import type { EpistemicClass } from '../types/domain';
 
 export function DataCenterPage() {
   const { t } = useTranslation();
   const locale = usePlatformStore((s) => s.locale);
+  const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
   const [epistemicFilter, setEpistemicFilter] = useState<'all' | EpistemicClass>('all');
 
   const { data } = useQuery({
-    queryKey: ['data-center-bundle'],
-    queryFn: () => mockResearchService.getDataCenterBundle(),
+    queryKey: ['data-center-bundle', dataSourceMode],
+    queryFn: () => researchGateway.getDataCenterBundle(),
   });
 
   const filteredObservations =

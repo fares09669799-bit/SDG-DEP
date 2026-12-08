@@ -4,16 +4,17 @@ import { RegimeTimelineChart } from '../components/charts/RegimeTimelineChart';
 import { PageHeader } from '../components/common/PageHeader';
 import { Panel } from '../components/common/Panel';
 import { StatusBadge } from '../components/common/StatusBadge';
-import { mockResearchService } from '../services/mock/researchService';
+import { researchGateway } from '../services/researchGateway';
 import { usePlatformStore } from '../stores/usePlatformStore';
 
 export function RegimeDetectionPage() {
   const { t } = useTranslation();
   const locale = usePlatformStore((s) => s.locale);
+  const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
 
   const { data } = useQuery({
-    queryKey: ['regimes-timeline'],
-    queryFn: () => mockResearchService.getRegimesTimeline(),
+    queryKey: ['regimes-timeline', dataSourceMode],
+    queryFn: () => researchGateway.getRegimesTimeline(),
   });
 
   return (

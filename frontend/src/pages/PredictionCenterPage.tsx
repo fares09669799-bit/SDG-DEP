@@ -7,7 +7,8 @@ import { MaturityBadge } from '../components/common/EpistemicBadge';
 import { PageHeader } from '../components/common/PageHeader';
 import { Panel } from '../components/common/Panel';
 import { StatusBadge } from '../components/common/StatusBadge';
-import { mockResearchService } from '../services/mock/researchService';
+import { researchGateway } from '../services/researchGateway';
+import { usePlatformStore } from '../stores/usePlatformStore';
 import type { HorizonKey } from '../types/domain';
 
 const HORIZONS: { key: HorizonKey; label: string }[] = [
@@ -19,11 +20,12 @@ const HORIZONS: { key: HorizonKey; label: string }[] = [
 
 export function PredictionCenterPage() {
   const { t } = useTranslation();
+  const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
   const [selectedHorizon, setSelectedHorizon] = useState<HorizonKey>('30d');
 
   const { data } = useQuery({
-    queryKey: ['predictions', selectedHorizon],
-    queryFn: () => mockResearchService.getPredictionBundle(selectedHorizon),
+    queryKey: ['predictions', selectedHorizon, dataSourceMode],
+    queryFn: () => researchGateway.getPredictionBundle(selectedHorizon),
   });
 
   const activeSummary = data?.summaries.find((s) => s.horizon === selectedHorizon);

@@ -1,21 +1,36 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AAMWeightsChart } from '../components/charts/AAMWeightsChart';
 import { PageHeader } from '../components/common/PageHeader';
 import { Panel } from '../components/common/Panel';
 import { StatusBadge } from '../components/common/StatusBadge';
-import { mockResearchService } from '../services/mock/researchService';
+import { researchGateway } from '../services/researchGateway';
 import { usePlatformStore } from '../stores/usePlatformStore';
+import type { HorizonKey } from '../types/domain';
 
 export function AAMControlPage() {
   const { t } = useTranslation();
   const locale = usePlatformStore((s) => s.locale);
+  const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
+  const roleContext = usePlatformStore((s) => s.roleContext);
+  const queryClient = useQueryClient();
+  const [simDisagreement, setSimDisagreement] = useState(false);
 
   const { data } = useQuery({
-    queryKey: ['aam-bundle'],
-    queryFn: () => mockResearchService.getAAMBundle(),
+    queryKey: ['aam-bundle', dataSourceMode],
+    queryFn: () => researchGateway.getAAMBundle(),
+  });
+
+  const recomputeMutation = useMutation({
+    mutationFn: (horizon: HorizonKey) =>
+      researchGateway.recomputeAAM({ horizon, simulateHighDisagreement: simDisagreement }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['aam-bundle'] });
+      void queryClient.invalidateQueries({ queryKey: ['audit-events'] });
+    },
   });
 
   const fallbackEvents = data?.decisions.filter((d) => d.fallbackTriggered) ?? [];
@@ -26,12 +41,34 @@ export function AAMControlPage() {
         title={t('aam.title')}
         subtitle={t('aam.subtitle')}
         actions={
-          <Link
-            to="/aam/registry"
-            className="rounded border border-border-light bg-surface-light px-3 py-1.5 text-xs font-medium hover:bg-subtle-light dark:border-border-dark dark:bg-surface-dark dark:hover:bg-subtle-dark"
-          >
-            {t('nav.items.registry')}
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {roleContext !== 'viewer' && dataSourceMode === 'api' ? (
+              <>
+                <label className="flex items-center gap-1.5 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={simDisagreement}
+                    onChange={(e) => setSimDisagreement(e.target.checked)}
+                  />
+                  <span>Simulate High Disagreement</span>
+                </label>
+                <button
+                  type="button"
+                  disabled={recomputeMutation.isPending}
+                  onClick={() => recomputeMutation.mutate('30d')}
+                  className="rounded bg-brand px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-light disabled:opacity-50 dark:bg-brand-dark dark:text-canvas-dark"
+                >
+                  {recomputeMutation.isPending ? 'Running...' : 'Run AAM Check (30d)'}
+                </button>
+              </>
+            ) : null}
+            <Link
+              to="/aam/registry"
+              className="rounded border border-border-light bg-surface-light px-3 py-1.5 text-xs font-medium hover:bg-subtle-light dark:border-border-dark dark:bg-surface-dark dark:hover:bg-subtle-dark"
+            >
+              {t('nav.items.registry')}
+            </Link>
+          </div>
         }
       />
 

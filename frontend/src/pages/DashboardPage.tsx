@@ -8,16 +8,18 @@ import { PageHeader } from '../components/common/PageHeader';
 import { Panel } from '../components/common/Panel';
 import { StatCard } from '../components/common/StatCard';
 import { StatusBadge } from '../components/common/StatusBadge';
-import { mockResearchService } from '../services/mock/researchService';
+import { researchGateway } from '../services/researchGateway';
 import { usePlatformStore } from '../stores/usePlatformStore';
 
 export function DashboardPage() {
   const { t } = useTranslation();
   const locale = usePlatformStore((s) => s.locale);
+  const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
+  const roleContext = usePlatformStore((s) => s.roleContext);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['dashboard-overview'],
-    queryFn: () => mockResearchService.getDashboardOverview(),
+    queryKey: ['dashboard-overview', dataSourceMode, roleContext],
+    queryFn: () => researchGateway.getDashboardOverview(),
   });
 
   if (isLoading || !data) {

@@ -3,16 +3,17 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/common/PageHeader';
 import { Panel } from '../components/common/Panel';
 import { StatusBadge } from '../components/common/StatusBadge';
-import { mockResearchService } from '../services/mock/researchService';
+import { researchGateway } from '../services/researchGateway';
 import { usePlatformStore } from '../stores/usePlatformStore';
 
 export function DataQualityPage() {
   const { t } = useTranslation();
   const locale = usePlatformStore((s) => s.locale);
+  const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
 
   const { data } = useQuery({
-    queryKey: ['data-quality-metrics'],
-    queryFn: () => mockResearchService.getDataQualityMetrics(),
+    queryKey: ['data-quality-metrics', dataSourceMode],
+    queryFn: () => researchGateway.getDataQualityMetrics(),
   });
 
   return (

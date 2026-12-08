@@ -1,20 +1,32 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FlaskConical } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '../components/common/EmptyState';
 import { PageHeader } from '../components/common/PageHeader';
 import { Panel } from '../components/common/Panel';
 import { StatusBadge } from '../components/common/StatusBadge';
-import { mockResearchService } from '../services/mock/researchService';
+import { researchGateway } from '../services/researchGateway';
 import { usePlatformStore } from '../stores/usePlatformStore';
 
 export function TrainingExperimentsPage() {
   const { t } = useTranslation();
   const roleContext = usePlatformStore((s) => s.roleContext);
+  const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
+  const queryClient = useQueryClient();
 
   const { data } = useQuery({
-    queryKey: ['experiments'],
-    queryFn: () => mockResearchService.getExperiments(),
+    queryKey: ['experiments', dataSourceMode, roleContext],
+    queryFn: () => researchGateway.getExperiments(),
+    enabled: roleContext !== 'viewer',
+  });
+
+  const submitMutation = useMutation({
+    mutationFn: (expId: string) => researchGateway.submitExperimentForApproval(expId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['experiments'] });
+      void queryClient.invalidateQueries({ queryKey: ['approvals'] });
+      void queryClient.invalidateQueries({ queryKey: ['audit-events'] });
+    },
   });
 
   if (roleContext === 'viewer') {
@@ -73,7 +85,19 @@ export function TrainingExperimentsPage() {
                     />
                   </td>
                   <td className="py-2.5 font-mono">
-                    {exp.submittedForApproval ? 'Queued in /approvals' : 'Local Only'}
+                    {exp.submittedForApproval ? (
+                      'Queued in /approvals'
+                    ) : dataSourceMode === 'api' && exp.status === 'COMPLETED' ? (
+                      <button
+                        type="button"
+                        onClick={() => submitMutation.mutate(exp.id)}
+                        className="rounded border border-brand px-2 py-0.5 text-[11px] font-medium text-brand hover:bg-subtle-light dark:border-brand-dark dark:text-brand-dark"
+                      >
+                        Submit to /approvals
+                      </button>
+                    ) : (
+                      'Local Only'
+                    )}
                   </td>
                 </tr>
               ))}

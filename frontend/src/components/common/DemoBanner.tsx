@@ -1,8 +1,13 @@
-import { AlertTriangle, FlaskConical } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FlaskConical } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { usePlatformStore } from '../../stores/usePlatformStore';
 
 export function DemoBanner() {
   const { t } = useTranslation();
+  const dataSourceMode = usePlatformStore((s) => s.dataSourceMode);
+  const backendReachable = usePlatformStore((s) => s.backendReachable);
+
+  const isLiveApi = dataSourceMode === 'api' && backendReachable;
 
   return (
     <div
@@ -16,9 +21,22 @@ export function DemoBanner() {
         </span>
         <span className="font-medium">{t('common.demoDisclaimer')}</span>
       </div>
-      <div className="flex items-center gap-1.5 font-mono text-[11px] text-amber-800 dark:text-amber-300">
-        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-        <span>{t('common.backendDisconnected')}</span>
+      <div className="flex items-center gap-1.5 font-mono text-[11px]">
+        {isLiveApi ? (
+          <span className="inline-flex items-center gap-1 text-emerald-800 dark:text-emerald-300">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <span>Phase 2 FastAPI Connected (DEMO Seeded DB)</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-amber-800 dark:text-amber-300">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {dataSourceMode === 'api'
+                ? 'FastAPI Selected — Backend Unreachable'
+                : t('common.backendDisconnected')}
+            </span>
+          </span>
+        )}
       </div>
     </div>
   );

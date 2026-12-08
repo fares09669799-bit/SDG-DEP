@@ -1,24 +1,55 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/common/PageHeader';
 import { Panel } from '../components/common/Panel';
 import { StatusBadge } from '../components/common/StatusBadge';
-import { mockResearchService } from '../services/mock/researchService';
+import { researchGateway } from '../services/researchGateway';
 import { usePlatformStore } from '../stores/usePlatformStore';
 import type { ApprovalRequestItem } from '../types/domain';
 
 export function ApprovalCenterPage() {
   const { t } = useTranslation();
-  const { locale, roleContext } = usePlatformStore();
+  const { locale, roleContext, dataSourceMode } = usePlatformStore();
+  const queryClient = useQueryClient();
   const [localDecisions, setLocalDecisions] = useState<Record<string, ApprovalRequestItem['status']>>({});
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const { data } = useQuery({
-    queryKey: ['approvals'],
-    queryFn: () => mockResearchService.getApprovals(),
+    queryKey: ['approvals', dataSourceMode],
+    queryFn: () => researchGateway.getApprovals(),
+  });
+
+  const decideMutation = useMutation({
+    mutationFn: (vars: {
+      requestId: string;
+      decision: 'APPROVED' | 'RETURNED' | 'REJECTED';
+      rationale: string;
+    }) => researchGateway.decideApproval(vars.requestId, { decision: vars.decision, rationale: vars.rationale }),
+    onSuccess: () => {
+      setActionError(null);
+      void queryClient.invalidateQueries({ queryKey: ['approvals'] });
+      void queryClient.invalidateQueries({ queryKey: ['model-registry'] });
+      void queryClient.invalidateQueries({ queryKey: ['audit-events'] });
+    },
+    onError: (err: Error) => {
+      setActionError(err.message);
+    },
   });
 
   const canApprove = roleContext === 'principal';
+
+  const handleDecision = (reqId: string, decision: 'APPROVED' | 'RETURNED' | 'REJECTED') => {
+    if (dataSourceMode === 'api') {
+      decideMutation.mutate({
+        requestId: reqId,
+        decision,
+        rationale: `Governance review decision (${decision}) by Principal Researcher.`,
+      });
+    } else {
+      setLocalDecisions((prev) => ({ ...prev, [reqId]: decision }));
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -34,9 +65,16 @@ export function ApprovalCenterPage() {
         {canApprove ? t('approvals.principalNotice') : t('approvals.readOnlyNotice')}
       </div>
 
+      {actionError ? (
+        <div className="rounded-md border border-rose-500/50 bg-rose-50 px-4 py-2.5 text-xs text-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+          {actionError}
+        </div>
+      ) : null}
+
       <div className="space-y-4">
         {data?.map((req) => {
-          const effectiveStatus = localDecisions[req.id] ?? req.status;
+          const effectiveStatus =
+            dataSourceMode === 'api' ? req.status : (localDecisions[req.id] ?? req.status);
           return (
             <Panel
               key={req.id}
@@ -64,19 +102,16 @@ export function ApprovalCenterPage() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      disabled={!req.checklistCompleted}
-                      onClick={() =>
-                        setLocalDecisions((prev) => ({ ...prev, [req.id]: 'APPROVED' }))
-                      }
+                      disabled={!req.checklistCompleted || decideMutation.isPending}
+                      onClick={() => handleDecision(req.id, 'APPROVED')}
                       className="rounded bg-emerald-research px-3 py-1.5 font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      Approve (DEMO Preview)
+                      {dataSourceMode === 'api' ? 'Approve (Persist)' : 'Approve (DEMO Preview)'}
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        setLocalDecisions((prev) => ({ ...prev, [req.id]: 'RETURNED' }))
-                      }
+                      disabled={decideMutation.isPending}
+                      onClick={() => handleDecision(req.id, 'RETURNED')}
                       className="rounded border border-border-light px-3 py-1.5 font-medium hover:bg-subtle-light dark:border-border-dark dark:hover:bg-subtle-dark"
                     >
                       Return

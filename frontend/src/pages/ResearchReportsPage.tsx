@@ -4,16 +4,16 @@ import { useTranslation } from 'react-i18next';
 import { PageHeader } from '../components/common/PageHeader';
 import { Panel } from '../components/common/Panel';
 import { StatusBadge } from '../components/common/StatusBadge';
-import { mockResearchService } from '../services/mock/researchService';
+import { researchGateway } from '../services/researchGateway';
 import { usePlatformStore } from '../stores/usePlatformStore';
 
 export function ResearchReportsPage() {
   const { t } = useTranslation();
-  const { locale, roleContext } = usePlatformStore();
+  const { locale, roleContext, dataSourceMode } = usePlatformStore();
 
   const { data } = useQuery({
-    queryKey: ['research-reports'],
-    queryFn: () => mockResearchService.getResearchReports(),
+    queryKey: ['research-reports', dataSourceMode, roleContext],
+    queryFn: () => researchGateway.getResearchReports(),
   });
 
   const visibleReports =
